@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/arcorbis/actions/compare/v1.0.0...v1.1.0) (2026-12-02)
+
+
+### Features
+
+* **add-to-project:** add the action that fills an organization project ([#8](https://github.com/arcorbis/actions/issues/8)) ([4324e42](https://github.com/arcorbis/actions/commit/4324e42e611dff1cc3fe6333eb83720694af93c7))
+* **add-to-project:** release the action that fills an organization project ([#9](https://github.com/arcorbis/actions/issues/9)) ([ec11bd6](https://github.com/arcorbis/actions/commit/ec11bd6ee2ad8ee71a576b521c058b23a76373a9))
+
 ## 1.0.0 (2026-12-02)
 
 
