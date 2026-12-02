@@ -27,18 +27,18 @@ runs:
         private-key: ${{ inputs.private-key }}
         permission-contents: write
         permission-pull-requests: write
-        permission-checks: read
-        permission-statuses: read
     - name: Wait for the checks, then merge
       shell: bash
       env:
-        GH_TOKEN: ${{ steps.token.outputs.token }}
+        CHECKS_TOKEN: ${{ github.token }}
+        MERGE_TOKEN: ${{ steps.token.outputs.token }}
         GH_REPO: ${{ github.repository }}
         PULL_REQUEST: ${{ inputs.pull-request-number }}
         MERGE_METHOD: ${{ inputs.merge-method }}
         START_TIMEOUT: ${{ inputs.start-timeout-seconds }}
       run: |
         set -euo pipefail
+        export GH_TOKEN="$CHECKS_TOKEN"
         head=$(gh pr view "$PULL_REQUEST" --json headRefOid --jq .headRefOid)
         deadline=$((SECONDS + START_TIMEOUT))
         until [ -n "$(gh pr checks "$PULL_REQUEST" --json name --jq '.[].name' 2>/dev/null || true)" ]; do
@@ -49,4 +49,4 @@ runs:
           sleep 10
         done
         gh pr checks "$PULL_REQUEST" --watch --fail-fast --interval 30
-        gh pr merge "$PULL_REQUEST" "--$MERGE_METHOD" --match-head-commit "$head"
+        GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PULL_REQUEST" "--$MERGE_METHOD" --match-head-commit "$head"

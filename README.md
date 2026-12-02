@@ -8,3 +8,5 @@ Shared composite actions and reusable workflows for the projects of the arcorbis
 | `merge-release` | Waits for every check of the release pull request to pass, then merges it at the head the checks ran on. |
 
 The App that owns the release is a bypass actor of the rules of `main`, so the release pull request needs no review. The checks stay the gate: `merge-release` merges only after they pass.
+
+The job that calls `merge-release` grants `pull-requests`, `checks` and `statuses` read to the workflow token, which reads the checks; the App token only merges.
