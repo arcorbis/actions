@@ -49,4 +49,4 @@ runs:
           sleep 10
         done
         gh pr checks "$PULL_REQUEST" --watch --fail-fast --interval 30
-        GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PULL_REQUEST" "--$MERGE_METHOD" --match-head-commit "$head"
+        GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PULL_REQUEST" "--$MERGE_METHOD" --admin --match-head-commit "$head"
