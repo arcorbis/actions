@@ -1,8 +1,8 @@
 name: Add to the organization project
-description: Adds the issue or pull request of the event to an organization project with a GitHub App token.
+description: Adds the issue of the event to an organization project with a GitHub App token.
 inputs:
   client-id:
-    description: Client id of a GitHub App with the organization permission Projects, read and write.
+    description: Client id of a GitHub App with the organization permission Projects, read and write, and the repository permission Issues, read.
     required: true
   private-key:
     description: Private key of the GitHub App.
@@ -21,8 +21,7 @@ runs:
         private-key: ${{ inputs.private-key }}
         permission-organization-projects: write
         permission-issues: read
-        permission-pull-requests: read
-    - name: Add the item to the project
+    - name: Add the issue to the project
       uses: actions/add-to-project@v2.0.1
       with:
         project-url: ${{ inputs.project-url }}
