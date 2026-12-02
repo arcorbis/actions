@@ -1,0 +1,59 @@
+name: Release
+description: Opens or updates the release pull request, or publishes the release, with a GitHub App token so the pull request runs its checks.
+inputs:
+  client-id:
+    description: Client id of the GitHub App that owns the release.
+    required: true
+  private-key:
+    description: Private key of the GitHub App.
+    required: true
+  config-file:
+    description: Path of the release-please configuration.
+    default: .github/release-please-config.json
+  manifest-file:
+    description: Path of the release-please manifest.
+    default: .github/.release-please-manifest.json
+  target-branch:
+    description: Branch the release pull request targets.
+    default: main
+outputs:
+  release-created:
+    description: "true when this run published a release."
+    value: ${{ steps.release.outputs.release_created }}
+  tag-name:
+    description: Tag of the published release.
+    value: ${{ steps.release.outputs.tag_name }}
+  pull-request-number:
+    description: Number of the open release pull request, empty when none.
+    value: ${{ steps.pull-request.outputs.number }}
+runs:
+  using: composite
+  steps:
+    - name: Create the App token
+      id: token
+      uses: actions/create-github-app-token@v3.4.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        permission-contents: write
+        permission-pull-requests: write
+        permission-issues: write
+    - name: Release Please
+      id: release
+      uses: googleapis/release-please-action@v5.0.0
+      with:
+        token: ${{ steps.token.outputs.token }}
+        config-file: ${{ inputs.config-file }}
+        manifest-file: ${{ inputs.manifest-file }}
+        target-branch: ${{ inputs.target-branch }}
+    - name: Read the release pull request number
+      id: pull-request
+      shell: bash
+      env:
+        PULL_REQUEST: ${{ steps.release.outputs.pr }}
+      run: |
+        number=""
+        if [ -n "$PULL_REQUEST" ]; then
+          number=$(jq -r '.number // empty' <<< "$PULL_REQUEST")
+        fi
+        echo "number=$number" >> "$GITHUB_OUTPUT"
