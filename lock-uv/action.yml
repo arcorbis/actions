@@ -1,0 +1,74 @@
+name: Lock the released version
+description: Writes the version of a release pull request into uv.lock and pushes the commit with a GitHub App token, so the pull request runs its checks again.
+inputs:
+  client-id:
+    description: Client id of the GitHub App that owns the release.
+    required: true
+  private-key:
+    description: Private key of the GitHub App.
+    required: true
+  pull-request-number:
+    description: Number of the release pull request.
+    required: true
+  python-version:
+    description: Python version uv resolves the lock with.
+    default: "3.14"
+runs:
+  using: composite
+  steps:
+    - name: Create the App token
+      id: token
+      uses: actions/create-github-app-token@v3.4.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        permission-contents: write
+        permission-pull-requests: read
+    - name: Find the branch of the pull request
+      id: branch
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        GH_REPO: ${{ github.repository }}
+        PULL_REQUEST: ${{ inputs.pull-request-number }}
+      run: |
+        set -euo pipefail
+        pull_request=$(gh api "repos/$GH_REPO/pulls/$PULL_REQUEST")
+        if [ "$(jq -r '.head.repo.full_name' <<< "$pull_request")" != "$GH_REPO" ]; then
+          echo "Pull request $PULL_REQUEST comes from another repository." >&2
+          exit 1
+        fi
+        echo "ref=$(jq -r '.head.ref' <<< "$pull_request")" >> "$GITHUB_OUTPUT"
+    - name: Check out the branch
+      uses: actions/checkout@v7.0.1
+      with:
+        ref: ${{ steps.branch.outputs.ref }}
+        persist-credentials: false
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.4.1
+      with:
+        python-version: ${{ inputs.python-version }}
+        enable-cache: false
+    - name: Write the version into uv.lock
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        APP_SLUG: ${{ steps.token.outputs.app-slug }}
+        BRANCH: ${{ steps.branch.outputs.ref }}
+        REPOSITORY: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        uv lock
+        uv lock --check
+        git diff --check -- uv.lock
+        if git diff --quiet -- uv.lock; then
+          exit 0
+        fi
+        user_id=$(gh api "users/$APP_SLUG[bot]" --jq .id)
+        git config user.name "$APP_SLUG[bot]"
+        git config user.email "$user_id+$APP_SLUG[bot]@users.noreply.github.com"
+        git add uv.lock
+        git commit -m "chore: lock the released version"
+        credential=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+        git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $credential" \
+          push "https://github.com/$REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
