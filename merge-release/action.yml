@@ -21,7 +21,7 @@ runs:
   steps:
     - name: Create the App token
       id: token
-      uses: actions/create-github-app-token@v3
+      uses: actions/create-github-app-token@v3.4.0
       with:
         client-id: ${{ inputs.client-id }}
         private-key: ${{ inputs.private-key }}
