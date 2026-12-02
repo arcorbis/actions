@@ -16,7 +16,7 @@ jobs:
       pull-request-number: ${{ steps.release.outputs.pull-request-number }}
     steps:
       - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Release
@@ -38,7 +38,7 @@ jobs:
       statuses: read
     steps:
       - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Merge
