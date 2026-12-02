@@ -22,4 +22,4 @@ Short, plain declarative sentences. No narration, no metaphor, no first or secon
 ## Public repository
 
 - A workflow of this repository never runs on a self-hosted runner.
-- A caller pins an action or a workflow by commit; a tag moves only by a new release.
+- A caller pins an action or a workflow of this repository by its release tag, `vX.Y.Z`. A release tag is never moved or deleted, and there is no floating major tag.

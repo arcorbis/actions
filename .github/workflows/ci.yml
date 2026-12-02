@@ -22,4 +22,4 @@ jobs:
       - name: Lint the workflows
         run: |
           "$RUNNER_TEMP/actionlint"
-          pipx run zizmor==1.33.1 --offline .github
+          pipx run zizmor==1.33.1 --offline .
