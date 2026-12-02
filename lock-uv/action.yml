@@ -43,7 +43,7 @@ runs:
       uses: actions/checkout@v7
       with:
         ref: ${{ steps.branch.outputs.ref }}
-        token: ${{ steps.token.outputs.token }}
+        persist-credentials: false
     - name: Set up uv
       uses: astral-sh/setup-uv@v10.4.0
       with:
@@ -54,6 +54,8 @@ runs:
       env:
         GH_TOKEN: ${{ steps.token.outputs.token }}
         APP_SLUG: ${{ steps.token.outputs.app-slug }}
+        BRANCH: ${{ steps.branch.outputs.ref }}
+        REPOSITORY: ${{ github.repository }}
       run: |
         set -euo pipefail
         uv lock
@@ -67,4 +69,6 @@ runs:
         git config user.email "$user_id+$APP_SLUG[bot]@users.noreply.github.com"
         git add uv.lock
         git commit -m "chore: lock the released version"
-        git push
+        credential=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+        git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $credential" \
+          push "https://github.com/$REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
