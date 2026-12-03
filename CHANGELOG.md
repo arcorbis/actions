@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/arcorbis/actions/compare/v1.1.0...v1.2.0) (2026-12-03)
+
+
+### Features
+
+* **release:** merge a published release back into develop ([#15](https://github.com/arcorbis/actions/issues/15)) ([08406b8](https://github.com/arcorbis/actions/commit/08406b8d169b8db0d4cc9df90223544d222f954c))
+* **release:** release the merge-back action ([#16](https://github.com/arcorbis/actions/issues/16)) ([8affd06](https://github.com/arcorbis/actions/commit/8affd0646095bc3e0f29b8c9d5cf709b030416ef))
+
 ## [1.1.0](https://github.com/arcorbis/actions/compare/v1.0.0...v1.1.0) (2026-12-02)
 
 
