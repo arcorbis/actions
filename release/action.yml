@@ -19,7 +19,7 @@ inputs:
 outputs:
   release-created:
     description: "true when this run published a release."
-    value: ${{ steps.release.outputs.release_created }}
+    value: ${{ steps.release.outputs.releases_created }}
   tag-name:
     description: Tag of the published release.
     value: ${{ steps.release.outputs.tag_name }}
