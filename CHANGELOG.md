@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/arcorbis/actions/compare/v1.2.0...v1.2.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **release:** release the report of any package ([#20](https://github.com/arcorbis/actions/issues/20)) ([4ae3c00](https://github.com/arcorbis/actions/commit/4ae3c0046f6c3a90ad5312663ab2aef3068db871))
+* **release:** report a release of any package ([#19](https://github.com/arcorbis/actions/issues/19)) ([ea62638](https://github.com/arcorbis/actions/commit/ea62638a76de6849c426713e55fbb1c90ab323ae))
+
 ## [1.2.0](https://github.com/arcorbis/actions/compare/v1.1.0...v1.2.0) (2026-12-03)
 
 
