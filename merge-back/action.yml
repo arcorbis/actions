@@ -1,0 +1,83 @@
+name: Merge the release back
+description: Merges the released branch back into the development branch and pushes the result with a GitHub App token.
+inputs:
+  client-id:
+    description: Client id of the GitHub App that owns the release.
+    required: true
+  private-key:
+    description: Private key of the GitHub App.
+    required: true
+  source-branch:
+    description: Branch that holds the release.
+    default: main
+  target-branch:
+    description: Branch the release is merged back into.
+    default: develop
+runs:
+  using: composite
+  steps:
+    - name: Create the App token
+      id: token
+      uses: actions/create-github-app-token@v3.4.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        permission-contents: write
+    - name: Check out the target branch
+      uses: actions/checkout@v7.0.1
+      with:
+        ref: ${{ inputs.target-branch }}
+        fetch-depth: 0
+        token: ${{ steps.token.outputs.token }}
+        persist-credentials: false
+        path: merge-back-worktree
+    - name: Merge and push
+      shell: bash
+      working-directory: merge-back-worktree
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        APP_SLUG: ${{ steps.token.outputs.app-slug }}
+        REPOSITORY: ${{ github.repository }}
+        SOURCE_BRANCH: ${{ inputs.source-branch }}
+        TARGET_BRANCH: ${{ inputs.target-branch }}
+      run: |
+        set -euo pipefail
+        user_id=$(gh api "users/$APP_SLUG[bot]" --jq .id)
+        git config user.name "$APP_SLUG[bot]"
+        git config user.email "$user_id+$APP_SLUG[bot]@users.noreply.github.com"
+        credential=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+        header="http.https://github.com/.extraheader=AUTHORIZATION: basic $credential"
+        remote="https://github.com/$REPOSITORY.git"
+        attempts=3
+        for ((attempt = 1; attempt <= attempts; attempt++)); do
+          git -c "$header" fetch --no-tags "$remote" \
+            "+refs/heads/$SOURCE_BRANCH:refs/remotes/merge-back/source" \
+            "+refs/heads/$TARGET_BRANCH:refs/remotes/merge-back/target"
+          target=$(git rev-parse refs/remotes/merge-back/target)
+          git reset --hard "$target"
+          if git merge-base --is-ancestor refs/remotes/merge-back/source HEAD; then
+            echo "$TARGET_BRANCH already contains $SOURCE_BRANCH."
+            exit 0
+          fi
+          if ! git merge --ff --no-edit -m "Merge branch '$SOURCE_BRANCH' into $TARGET_BRANCH" refs/remotes/merge-back/source; then
+            conflicts=$(git diff --name-only --diff-filter=U)
+            if [ -n "$conflicts" ]; then
+              echo "Merging $SOURCE_BRANCH into $TARGET_BRANCH conflicts. Merge by hand. Conflicting files:" >&2
+              echo "$conflicts" >&2
+            else
+              echo "Merging $SOURCE_BRANCH into $TARGET_BRANCH failed." >&2
+            fi
+            exit 1
+          fi
+          if git -c "$header" push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"; then
+            exit 0
+          fi
+          current=$(git -c "$header" ls-remote "$remote" "refs/heads/$TARGET_BRANCH" | cut -f1)
+          if [ "$current" = "$target" ]; then
+            echo "The push to $TARGET_BRANCH was refused." >&2
+            exit 1
+          fi
+          echo "$TARGET_BRANCH moved during attempt $attempt of $attempts."
+        done
+        echo "$SOURCE_BRANCH is not merged into $TARGET_BRANCH after $attempts attempts." >&2
+        exit 1
