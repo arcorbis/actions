@@ -27,5 +27,13 @@ jobs:
         run: |
           "$RUNNER_TEMP/actionlint"
           uvx zizmor==1.33.1 --offline .
-      - name: Test the release actions
-        run: python3 -B -m unittest discover -s tests
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - name: Install TypeScript dependencies
+        run: npm ci
+      - name: Verify the release actions
+        run: |
+          npm run build
+          git diff --exit-code -- dist

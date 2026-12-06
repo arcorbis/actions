@@ -34,7 +34,7 @@ runs:
         permission-contents: write
         permission-pull-requests: write
     - name: Wait for the checks, then merge
-      shell: bash
+      uses: actions/github-script@v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
         CHECKS_TOKEN: ${{ github.token }}
@@ -45,4 +45,5 @@ runs:
         START_TIMEOUT: ${{ inputs.start-timeout-seconds }}
         REQUIRED_CHECKS_JSON: ${{ inputs.required-checks }}
         REQUIRED_CHECKS_TIMEOUT: ${{ inputs.required-checks-timeout-seconds }}
-      run: bash "$ACTION_PATH/merge.sh"
+      with:
+        script: await require(process.env.ACTION_PATH + '/dist/merge-release.js').runMerge()
