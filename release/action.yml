@@ -23,6 +23,9 @@ outputs:
   tag-name:
     description: Tag of the published release.
     value: ${{ steps.release.outputs.tag_name }}
+  released-components:
+    description: JSON object keyed by released component path, with tag_name and sha for each component.
+    value: ${{ steps.components.outputs.components }}
   pull-request-number:
     description: Number of the open release pull request, empty when none.
     value: ${{ steps.pull-request.outputs.number }}
@@ -46,6 +49,13 @@ runs:
         config-file: ${{ inputs.config-file }}
         manifest-file: ${{ inputs.manifest-file }}
         target-branch: ${{ inputs.target-branch }}
+    - name: Read the released components
+      id: components
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
+      run: bash "$ACTION_PATH/components.sh"
     - name: Read the release pull request number
       id: pull-request
       shell: bash

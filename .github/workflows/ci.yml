@@ -27,3 +27,5 @@ jobs:
         run: |
           "$RUNNER_TEMP/actionlint"
           uvx zizmor==1.33.1 --offline .
+      - name: Test the release actions
+        run: python3 -B -m unittest discover -s tests

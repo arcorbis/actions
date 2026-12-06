@@ -16,6 +16,12 @@ inputs:
   start-timeout-seconds:
     description: How long to wait for the first check to appear.
     default: "300"
+  required-checks:
+    description: JSON array of GitHub Actions check names that must succeed on the release pull request head.
+    default: "[]"
+  required-checks-timeout-seconds:
+    description: How long to allow for the named release checks.
+    default: "1800"
 runs:
   using: composite
   steps:
@@ -30,23 +36,13 @@ runs:
     - name: Wait for the checks, then merge
       shell: bash
       env:
+        ACTION_PATH: ${{ github.action_path }}
         CHECKS_TOKEN: ${{ github.token }}
         MERGE_TOKEN: ${{ steps.token.outputs.token }}
         GH_REPO: ${{ github.repository }}
         PULL_REQUEST: ${{ inputs.pull-request-number }}
         MERGE_METHOD: ${{ inputs.merge-method }}
         START_TIMEOUT: ${{ inputs.start-timeout-seconds }}
-      run: |
-        set -euo pipefail
-        export GH_TOKEN="$CHECKS_TOKEN"
-        head=$(gh pr view "$PULL_REQUEST" --json headRefOid --jq .headRefOid)
-        deadline=$((SECONDS + START_TIMEOUT))
-        until [ -n "$(gh pr checks "$PULL_REQUEST" --json name --jq '.[].name' 2>/dev/null || true)" ]; do
-          if [ "$SECONDS" -ge "$deadline" ]; then
-            echo "No check started for pull request $PULL_REQUEST." >&2
-            exit 1
-          fi
-          sleep 10
-        done
-        gh pr checks "$PULL_REQUEST" --watch --fail-fast --interval 30
-        GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PULL_REQUEST" "--$MERGE_METHOD" --admin --match-head-commit "$head"
+        REQUIRED_CHECKS_JSON: ${{ inputs.required-checks }}
+        REQUIRED_CHECKS_TIMEOUT: ${{ inputs.required-checks-timeout-seconds }}
+      run: bash "$ACTION_PATH/merge.sh"

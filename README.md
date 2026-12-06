@@ -10,9 +10,15 @@ Shared composite actions and reusable workflows for the projects of the arcorbis
 | `merge-back` | Merges the released branch back into the development branch and pushes it with the App token. |
 | `add-to-project` | Adds the issue of the event to an organization project, with a GitHub App token. A project's built-in auto-add serves one repository only. |
 
-The App that owns the release is a bypass actor of the rules of `main`, so the release pull request needs no review. The checks stay the gate: `merge-release` merges only after they pass.
+With the default `required-checks: '[]'`, `merge-release` starts watching once the first check appears and uses the release App's existing administrator merge.
 
 The job that calls `merge-release` grants `pull-requests`, `checks` and `statuses` read to the workflow token, which reads the checks; the App token only merges.
+
+Callers with checks that start in a separate workflow set `required-checks` to a JSON array of unique GitHub Actions job names, for example `'["Check the API release contract"]'`. Every named check must succeed on the current release PR head. Missing checks and in-progress attempts wait up to `required-checks-timeout-seconds` (default 1800). A terminal unsuccessful check or changed head ends the attempt. The job timeout also limits the ordinary PR check watch.
+
+A named-check merge submits the checked head SHA to GitHub. GitHub applies the branch rules to the merge App. The App must have Contents write and be subject to the rules that the caller expects GitHub to enforce, including the required checks. GitHub may refuse the merge if another review is required or the rules require a merge queue.
+
+`release` exports `released-components`, a JSON object keyed by Release Please component path. Each value contains `tag_name` and `sha` for the release. The root path is `.`. An empty object means that Release Please created no releases in that run. `release-created`, `tag-name` and `pull-request-number` remain available.
 
 The caller runs `merge-back` in a job gated on `release-created`. The App needs the repository permission Contents, write. Where a ruleset protects the target branch, the App is a bypass actor of it. A conflict fails the job, and the merge is then done by hand.
 
