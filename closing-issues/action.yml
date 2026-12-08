@@ -1,0 +1,16 @@
+name: Check closing issues
+description: Fails when a pull request into the default branch does not name every issue that the pull requests merged into its head branch close.
+inputs:
+  token:
+    description: Token that reads pull requests and issues.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Check closing issues
+      uses: actions/github-script@v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      with:
+        github-token: ${{ inputs.token }}
+        script: await require(process.env.ACTION_PATH + '/closing-issues.js').run({ github, context, core })
