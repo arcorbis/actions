@@ -32,7 +32,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Create the App token
+    - name: Create token
       id: token
       uses: actions/create-github-app-token@v3.4.0
       with:
@@ -49,7 +49,7 @@ runs:
         config-file: ${{ inputs.config-file }}
         manifest-file: ${{ inputs.manifest-file }}
         target-branch: ${{ inputs.target-branch }}
-    - name: Read the release metadata
+    - name: Read release
       id: metadata
       uses: actions/github-script@v9.0.0
       env:
@@ -57,4 +57,4 @@ runs:
         RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
         PULL_REQUEST: ${{ steps.release.outputs.pr }}
       with:
-        script: require(process.env.ACTION_PATH + '/dist/release.js').runRelease(core)
+        script: require(process.env.ACTION_PATH + '/release.js').runRelease(core)
