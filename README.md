@@ -40,4 +40,4 @@ The job named in `needs` exports `release-created` from the outputs of `release`
 
 The App behind `add-to-project` needs the organization permission Projects, read and write, and the repository permission Issues, read. A caller runs it on `issues` events and passes the project URL, the variable `PROJECT_APP_CLIENT_ID` and the secret `PROJECT_APP_PRIVATE_KEY`.
 
-The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js` and `release/release.js`. There is no build step. `npm test` runs the offline tests in `test/` with the Node test runner.
+The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js` and `release/release.js`. There is no build step.

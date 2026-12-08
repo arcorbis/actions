@@ -1,8 +1,0 @@
-{
-  "name": "@arcorbis/release-actions",
-  "private": true,
-  "type": "commonjs",
-  "scripts": {
-    "test": "node --test"
-  }
-}
