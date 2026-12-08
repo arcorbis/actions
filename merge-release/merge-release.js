@@ -8,9 +8,17 @@ const execute = promisify(execFile);
 const POLL_MS = 10_000;
 
 function readOptions(env) {
-  const checks = JSON.parse(env.REQUIRED_CHECKS_JSON ?? '[]');
-  if (!Array.isArray(checks) || checks.some((name) => typeof name !== 'string' || !name.trim())) {
+  let checks;
+  try {
+    checks = JSON.parse(env.REQUIRED_CHECKS_JSON ?? '[]');
+  } catch {
     throw new Error('required-checks must be a JSON array of nonempty check names.');
+  }
+  if (!Array.isArray(checks) || checks.some((name) => typeof name !== 'string' || !name.trim() || name !== name.trim())) {
+    throw new Error('required-checks must be a JSON array of nonempty check names.');
+  }
+  if (new Set(checks).size !== checks.length) {
+    throw new Error('required-checks must not repeat a check name.');
   }
   const start = env.START_TIMEOUT ?? '300';
   const required = env.REQUIRED_CHECKS_TIMEOUT ?? '1800';
