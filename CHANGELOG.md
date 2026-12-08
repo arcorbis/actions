@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/arcorbis/actions/compare/v1.2.1...v1.3.0) (2026-12-08)
+
+
+### Features
+
+* **closing-issues:** check that a project pull request closes its issues ([#40](https://github.com/arcorbis/actions/issues/40)) ([ef4d183](https://github.com/arcorbis/actions/commit/ef4d1836bc4d274b5b1c1ef3e9747dc776e4eaff))
+
+
+### Bug Fixes
+
+* **release:** gate merges and expose component metadata ([#33](https://github.com/arcorbis/actions/issues/33)) ([a3bd8a2](https://github.com/arcorbis/actions/commit/a3bd8a254f7aa4b97be503fbc2720ed34fd5ccaa))
+* **release:** validate the required check names ([#36](https://github.com/arcorbis/actions/issues/36)) ([6b4e1ea](https://github.com/arcorbis/actions/commit/6b4e1ea4779b102779be653e7249acbfc3699cd3)), closes [#35](https://github.com/arcorbis/actions/issues/35)
+
 ## [1.2.1](https://github.com/arcorbis/actions/compare/v1.2.0...v1.2.1) (2026-12-03)
 
 
