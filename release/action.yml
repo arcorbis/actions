@@ -23,13 +23,16 @@ outputs:
   tag-name:
     description: Tag of the published release.
     value: ${{ steps.release.outputs.tag_name }}
+  released-components:
+    description: JSON object keyed by released component path, with tag_name and sha for each component.
+    value: ${{ steps.metadata.outputs.components }}
   pull-request-number:
     description: Number of the open release pull request, empty when none.
-    value: ${{ steps.pull-request.outputs.number }}
+    value: ${{ steps.metadata.outputs.number }}
 runs:
   using: composite
   steps:
-    - name: Create the App token
+    - name: Create token
       id: token
       uses: actions/create-github-app-token@v3.4.0
       with:
@@ -46,14 +49,12 @@ runs:
         config-file: ${{ inputs.config-file }}
         manifest-file: ${{ inputs.manifest-file }}
         target-branch: ${{ inputs.target-branch }}
-    - name: Read the release pull request number
-      id: pull-request
-      shell: bash
+    - name: Read release
+      id: metadata
+      uses: actions/github-script@v9.0.0
       env:
+        ACTION_PATH: ${{ github.action_path }}
+        RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
         PULL_REQUEST: ${{ steps.release.outputs.pr }}
-      run: |
-        number=""
-        if [ -n "$PULL_REQUEST" ]; then
-          number=$(jq -r '.number // empty' <<< "$PULL_REQUEST")
-        fi
-        echo "number=$number" >> "$GITHUB_OUTPUT"
+      with:
+        script: require(process.env.ACTION_PATH + '/release.js').runRelease(core)

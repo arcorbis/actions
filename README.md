@@ -9,10 +9,17 @@ Shared composite actions and reusable workflows for the projects of the arcorbis
 | `merge-release` | Waits for every check of the release pull request to pass, then merges it at the head the checks ran on. |
 | `merge-back` | Merges the released branch back into the development branch and pushes it with the App token. |
 | `add-to-project` | Adds the issue of the event to an organization project, with a GitHub App token. A project's built-in auto-add serves one repository only. |
+| `closing-issues` | Fails a pull request into the default branch when its body does not name every issue closed by the pull requests merged into its head branch. |
 
-The App that owns the release is a bypass actor of the rules of `main`, so the release pull request needs no review. The checks stay the gate: `merge-release` merges only after they pass.
+With the default `required-checks: '[]'`, `merge-release` starts watching once the first check appears and uses the release App's existing administrator merge.
 
 The job that calls `merge-release` grants `pull-requests`, `checks` and `statuses` read to the workflow token, which reads the checks; the App token only merges.
+
+Callers with checks that start in a separate workflow set `required-checks` to a JSON array of unique GitHub Actions job names, for example `'["Check the API release contract"]'`. Every named check must succeed on the current release PR head. Missing checks and in-progress attempts wait up to `required-checks-timeout-seconds` (default 1800). A terminal unsuccessful check or changed head ends the attempt. The job timeout also limits the ordinary PR check watch.
+
+A named-check merge submits the checked head SHA to GitHub. GitHub applies the branch rules to the merge App. The App must have Contents write and be subject to the rules that the caller expects GitHub to enforce, including the required checks. GitHub may refuse the merge if another review is required or the rules require a merge queue.
+
+`release` exports `released-components`, a JSON object keyed by Release Please component path. Each value contains `tag_name` and `sha` for the release. The root path is `.`. An empty object means that Release Please created no releases in that run. `release-created`, `tag-name` and `pull-request-number` remain available.
 
 The caller runs `merge-back` in a job gated on `release-created`. The App needs the repository permission Contents, write. Where a ruleset protects the target branch, the App is a bypass actor of it. A conflict fails the job, and the merge is then done by hand.
 
@@ -33,3 +40,24 @@ merge-back:
 The job named in `needs` exports `release-created` from the outputs of `release`.
 
 The App behind `add-to-project` needs the organization permission Projects, read and write, and the repository permission Issues, read. A caller runs it on `issues` events and passes the project URL, the variable `PROJECT_APP_CLIENT_ID` and the secret `PROJECT_APP_PRIVATE_KEY`.
+
+GitHub closes an issue named by `Closes #N` only when the pull request merges into the default branch. The steps of a project merge into a project branch, so the final pull request of that branch into the default branch must name each issue its steps close. `closing-issues` reads the bodies of the pull requests merged into the head branch, transitively through stacked branches, and fails with the missing `Closes owner/name#N` lines. It checks only pull requests whose base is the default branch, ignores keywords in fenced code blocks, and does not require an issue that is already closed. The job summary lists each issue, the pull request that closes it and whether the final body names it.
+
+```yaml
+name: Closing issues
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+jobs:
+  closing-issues:
+    name: Closing Issues
+    runs-on: ubuntu-latest
+    steps:
+      - uses: arcorbis/actions/closing-issues@vX.Y.Z
+```
+
+The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js` and `closing-issues/closing-issues.js`. There is no build step.
