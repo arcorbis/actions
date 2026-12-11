@@ -1,0 +1,46 @@
+name: Move the closing issues to review
+description: Sets to In review, in every organization project that holds it, each open issue that the body of the pull request of the event closes.
+inputs:
+  client-id:
+    description: Client id of a GitHub App with the organization permission Projects, read and write, and the repository permission Issues, read, installed on the repositories of the issues.
+    required: true
+  private-key:
+    description: Private key of the GitHub App.
+    required: true
+  status-field:
+    description: Name of the single-select field that holds the status.
+    default: Status
+  status-option:
+    description: Name of the option that the issue moves to.
+    default: In review
+runs:
+  using: composite
+  steps:
+    - name: Read the closing issues
+      id: references
+      uses: actions/github-script@v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      with:
+        script: await require(process.env.ACTION_PATH + '/move-to-review.js').repositories({ context, core })
+    - name: Create the App token
+      id: token
+      if: steps.references.outputs.repositories != ''
+      uses: actions/create-github-app-token@v3.4.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: ${{ github.repository_owner }}
+        repositories: ${{ steps.references.outputs.repositories }}
+        permission-organization-projects: write
+        permission-issues: read
+    - name: Move the closing issues to review
+      if: steps.references.outputs.repositories != ''
+      uses: actions/github-script@v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        STATUS_FIELD: ${{ inputs.status-field }}
+        STATUS_OPTION: ${{ inputs.status-option }}
+      with:
+        github-token: ${{ steps.token.outputs.token }}
+        script: await require(process.env.ACTION_PATH + '/move-to-review.js').run({ github, context, core })

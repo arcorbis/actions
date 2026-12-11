@@ -10,6 +10,7 @@ Shared composite actions and reusable workflows for the projects of the arcorbis
 | `merge-back` | Merges the released branch back into the development branch and pushes it with the App token. |
 | `add-to-project` | Adds the issue of the event to an organization project, with a GitHub App token. A project's built-in auto-add serves one repository only. |
 | `closing-issues` | Fails a pull request into the default branch when its body does not name every issue closed by the pull requests merged into its head branch. |
+| `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. |
 
 With the default `required-checks: '[]'`, `merge-release` starts watching once the first check appears and uses the release App's existing administrator merge.
 
@@ -60,4 +61,24 @@ jobs:
       - uses: arcorbis/actions/closing-issues@vX.Y.Z
 ```
 
-The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js` and `closing-issues/closing-issues.js`. There is no build step.
+GitHub links an issue to a pull request by `Closes #N` only when the base is the default branch, so a project's built-in workflow does not move the issues of a stacked pull request or of a pull request into a project branch. `move-to-review` reads the closing keywords of the body with the parser of `closing-issues`, for any base branch, and sets the status field of each open issue of the organization to the option `status-option` (default `In review`) in every project that holds it. It skips a draft and a closed issue, and lists each issue, its project and its status before in the job summary. The App needs the organization permission Projects, read and write, and the repository permission Issues, read, on the repositories of the issues; the token covers only those repositories.
+
+```yaml
+name: Move to review
+on:
+  pull_request:
+    types: [opened, reopened, edited, ready_for_review]
+permissions: {}
+jobs:
+  move-to-review:
+    name: move-to-review
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: arcorbis/actions/move-to-review@vX.Y.Z
+        with:
+          client-id: ${{ vars.PROJECT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
+```
+
+The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js` and `move-to-review/move-to-review.js`. There is no build step.
