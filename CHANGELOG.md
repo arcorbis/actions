@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/arcorbis/actions/compare/v1.3.0...v1.4.0) (2026-12-11)
+
+
+### Features
+
+* **move-to-review:** move the closing issues to in review on any base branch ([#48](https://github.com/arcorbis/actions/issues/48)) ([be67b4f](https://github.com/arcorbis/actions/commit/be67b4f391b3ddd83dc4782197cbf8f4776fb4c2)), closes [#47](https://github.com/arcorbis/actions/issues/47)
+
 ## [1.3.0](https://github.com/arcorbis/actions/compare/v1.2.1...v1.3.0) (2026-12-08)
 
 
