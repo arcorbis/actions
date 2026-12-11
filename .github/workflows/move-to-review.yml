@@ -1,0 +1,22 @@
+name: Move to review
+on:
+  pull_request:
+    types: [opened, reopened, edited, ready_for_review]
+permissions: {}
+jobs:
+  move-to-review:
+    name: move-to-review
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Move the closing issues to review
+        uses: ./move-to-review
+        with:
+          client-id: ${{ vars.PROJECT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
