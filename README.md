@@ -2,6 +2,8 @@
 
 Shared composite actions and reusable workflows for the projects of the arcorbis organization. A caller pins each one by its release tag (`vX.Y.Z`) and passes its own `runs-on`. Every other action a workflow uses is pinned by tag too. The repository is public and holds no secret.
 
+Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`, for example `move-to-review-v1.4.1`, and it changes only when a file under the action's directory changes. The repository tag `vX.Y.Z` releases on every change and stays valid. A caller pins an action by its own tag, `arcorbis/actions/move-to-review@move-to-review-vX.Y.Z`, or by the repository tag. `move-to-review` runs the parser of `closing-issues/closing-issues.js`: a change to that parser also touches `move-to-review/`, so that both actions release.
+
 | Action | Does |
 |---|---|
 | `release` | Opens or updates the release pull request, or publishes the release, with a GitHub App token so the pull request runs its checks. |
