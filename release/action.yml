@@ -43,7 +43,7 @@ runs:
         permission-issues: write
     - name: Release Please
       id: release
-      uses: googleapis/release-please-action@v5.0.0
+      uses: googleapis/release-please-action@v5.0.1
       with:
         token: ${{ steps.token.outputs.token }}
         config-file: ${{ inputs.config-file }}
