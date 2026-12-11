@@ -1,8 +1,8 @@
 # actions
 
-Shared composite actions and reusable workflows for the projects of the arcorbis organization. A caller pins each one by its release tag (`vX.Y.Z`) and passes its own `runs-on`. Every other action a workflow uses is pinned by tag too. The repository is public and holds no secret.
+Shared composite actions and reusable workflows for the projects of the arcorbis organization. A caller pins each one by its own release tag and passes its own `runs-on`. Every other action a workflow uses is pinned by tag too. The repository is public and holds no secret.
 
-Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`, for example `move-to-review-v1.4.1`, and it changes only when a file under the action's directory changes. The repository tag `vX.Y.Z` releases on every change and stays valid. A caller pins an action by its own tag, `arcorbis/actions/move-to-review@move-to-review-vX.Y.Z`, or by the repository tag. `move-to-review` runs the parser of `closing-issues/closing-issues.js`: a change to that parser also touches `move-to-review/`, so that both actions release.
+Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`, for example `move-to-review-v1.4.1`, and it changes only when a file under the action's directory changes. A caller pins an action by its own tag, `arcorbis/actions/move-to-review@move-to-review-vX.Y.Z`. The repository tag `vX.Y.Z` still releases on every change. `move-to-review` runs the parser of `closing-issues/closing-issues.js`: a change to that parser also touches `move-to-review/`, so that both actions release.
 
 | Action | Does |
 |---|---|
@@ -34,7 +34,7 @@ merge-back:
   permissions:
     contents: read
   steps:
-    - uses: arcorbis/actions/merge-back@v1.2.0
+    - uses: arcorbis/actions/merge-back@merge-back-vX.Y.Z
       with:
         client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
         private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -60,7 +60,7 @@ jobs:
     name: Closing Issues
     runs-on: ubuntu-latest
     steps:
-      - uses: arcorbis/actions/closing-issues@vX.Y.Z
+      - uses: arcorbis/actions/closing-issues@closing-issues-vX.Y.Z
 ```
 
 GitHub links an issue to a pull request by `Closes #N` only when the base is the default branch, so a project's built-in workflow does not move the issues of a stacked pull request or of a pull request into a project branch. `move-to-review` reads the closing keywords of the body with the parser of `closing-issues`, for any base branch, and sets the status field of each open issue of the organization to the option `status-option` (default `In review`) in every project that holds it. It skips a draft and a closed issue, and lists each issue, its project and its status before in the job summary. The App needs the organization permission Projects, read and write, and the repository permission Issues, read, on the repositories of the issues; the token covers only those repositories.
@@ -77,7 +77,7 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: arcorbis/actions/move-to-review@vX.Y.Z
+      - uses: arcorbis/actions/move-to-review@move-to-review-vX.Y.Z
         with:
           client-id: ${{ vars.PROJECT_APP_CLIENT_ID }}
           private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
