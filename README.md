@@ -12,6 +12,56 @@ Shared composite actions and reusable workflows for the projects of the arcorbis
 | `closing-issues` | Fails a pull request into the default branch when its body does not name every issue closed by the pull requests merged into its head branch. |
 | `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. |
 
+## How the actions fit together
+
+```mermaid
+flowchart LR
+  subgraph releaseFlow["Release, on a push to main"]
+    direction LR
+    pushMain(["Push to main"]) --> release["release"]
+    release -- "release pull request" --> lockUv["lock-uv<br/>Python projects"]
+    lockUv --> mergeRelease["merge-release"]
+    release -- "release pull request" --> mergeRelease
+    mergeRelease -- "merges, a new push to main" --> pushMain
+    release -- "release created" --> mergeBack["merge-back<br/>into develop"]
+  end
+
+  subgraph trackingFlow["Tracking"]
+    direction LR
+    issue(["Issue opened"]) --> addToProject["add-to-project"]
+    pullRequest(["Pull request"]) --> moveToReview["move-to-review"]
+    pullRequest -- "base is the default branch" --> closingIssues["closing-issues"]
+  end
+
+  addToProject --> board[("Organization project")]
+  moveToReview -- "Status In review" --> board
+  release --> app[("GitHub App token")]
+  mergeRelease --> app
+  mergeBack --> app
+  lockUv --> app
+
+  classDef sharedNode fill:#ECE8FD,stroke:#4B2BD6,color:#14233D
+  classDef eventNode fill:#F8EDD3,stroke:#B98A3C,color:#14233D
+  classDef platformNode fill:#E3E8F1,stroke:#14233D,color:#14233D
+  class release,lockUv,mergeRelease,mergeBack,addToProject,moveToReview,closingIssues sharedNode
+  class pushMain,issue,pullRequest eventNode
+  class board,app platformNode
+  style releaseFlow fill:#4B2BD61A,stroke:#4B2BD6
+  style trackingFlow fill:#4B2BD61A,stroke:#4B2BD6
+```
+
+- The release actions push and merge with a GitHub App token, so the release pull request runs its checks and the merge passes the rulesets.
+- `release` runs twice per release: it opens the release pull request, then publishes the release once that pull request is merged.
+- `add-to-project` and `move-to-review` use the project App; `closing-issues` reads with the workflow token.
+
+| Path | Holds |
+|---|---|
+| `<action>/action.yml` | A composite action |
+| `<action>/<action>.js` | The script of an action that runs JavaScript, without a build step |
+| `.github/workflows/release.yml` | This repository's own release: `release`, `merge-release` and `merge-back` from the working tree |
+| `.github/workflows/ci.yml` | Checks of this repository |
+| `docs/workflow.md` | Overrides of the shared workflow |
+
 With the default `required-checks: '[]'`, `merge-release` starts watching once the first check appears and uses the release App's existing administrator merge.
 
 The job that calls `merge-release` grants `pull-requests`, `checks` and `statuses` read to the workflow token, which reads the checks; the App token only merges.
