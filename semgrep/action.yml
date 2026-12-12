@@ -1,36 +1,47 @@
 name: Semgrep
-description: Runs semgrep ci with a token read from Bitwarden Secrets Manager, or semgrep scan with the public rules of p/default without one.
+description: Runs semgrep ci with a token read from Google Secret Manager through GitHub OIDC, or semgrep scan with the public rules of p/default without a provider.
 inputs:
-  bws-access-token:
-    description: Access token of the Bitwarden machine account that reads the Semgrep token. Empty runs the public-rules scan.
+  workload-identity-provider:
+    description: Full name of the Workload Identity provider that trusts the repository. Empty runs the public-rules scan.
     required: false
     default: ''
-  app-token-id:
-    description: Bitwarden secret ID of the Semgrep App token. Empty runs the public-rules scan.
+  project-id:
+    description: Google Cloud project that holds the token secret.
     required: false
     default: ''
-  bws-cloud-region:
-    description: Bitwarden cloud region, us or eu.
-    default: us
+  app-token-secret:
+    description: Secret Manager secret that holds the Semgrep App token.
+    default: ci-semgrep-app-token
 runs:
   using: composite
   steps:
-    - name: Read the Semgrep token
-      if: inputs.bws-access-token != '' && inputs.app-token-id != ''
-      uses: bitwarden/sm-action@v3.0.1
+    - name: Authenticate to Google
+      if: inputs.workload-identity-provider != ''
+      uses: google-github-actions/auth@v3.0.0
       with:
-        access_token: ${{ inputs.bws-access-token }}
-        cloud_region: ${{ inputs.bws-cloud-region }}
+        project_id: ${{ inputs.project-id }}
+        workload_identity_provider: ${{ inputs.workload-identity-provider }}
+    - name: Read the Semgrep token
+      id: token
+      if: inputs.workload-identity-provider != ''
+      uses: google-github-actions/get-secretmanager-secrets@v3.0.0
+      with:
         secrets: |
-          ${{ inputs.app-token-id }} > SEMGREP_APP_TOKEN
+          app_token:${{ inputs.project-id }}/${{ inputs.app-token-secret }}
+    - name: Remove the Google credential file
+      if: inputs.workload-identity-provider != ''
+      shell: bash
+      run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
     - name: Set up uv
       uses: astral-sh/setup-uv@v10.4.2
       with:
         enable-cache: false
     - name: Run Semgrep
       shell: bash
+      env:
+        SEMGREP_APP_TOKEN: ${{ steps.token.outputs.app_token }}
       run: |
-        if [ -n "${SEMGREP_APP_TOKEN:-}" ]; then
+        if [ -n "$SEMGREP_APP_TOKEN" ]; then
           uvx semgrep==1.189.0 ci
         else
           unset SEMGREP_APP_TOKEN
