@@ -1,9 +1,10 @@
 name: Semgrep
-description: Runs semgrep ci over the checked-out repository and reports to the Semgrep organization of the token.
+description: Runs semgrep ci with the token of a Semgrep organization, or semgrep scan with the public rules of p/default when the token is empty.
 inputs:
   app-token:
-    description: Semgrep App token of the organization.
-    required: true
+    description: Semgrep App token of the organization. An empty token runs semgrep scan with the public rules of p/default.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -15,4 +16,11 @@ runs:
       shell: bash
       env:
         SEMGREP_APP_TOKEN: ${{ inputs.app-token }}
-      run: uvx semgrep==1.189.0 ci
+      run: |
+        if [ -n "$SEMGREP_APP_TOKEN" ]; then
+          uvx semgrep==1.189.0 ci
+        else
+          unset SEMGREP_APP_TOKEN
+          echo "::warning title=Semgrep::SEMGREP_APP_TOKEN is empty. The scan uses the public rules of p/default and reports to no Semgrep organization."
+          uvx semgrep==1.189.0 scan --config p/default --metrics off --error
+        fi

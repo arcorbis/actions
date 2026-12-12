@@ -15,7 +15,7 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. |
 | `delete-merged-branch` | Deletes the head branch of a merged pull request, unless a kept branch, a release branch or an open pull request needs it. |
 | `scan-for-secrets` | Runs gitleaks over the checked-out history. |
-| `semgrep` | Runs `semgrep ci` over the checked-out repository. |
+| `semgrep` | Runs `semgrep ci` over the checked-out repository, or `semgrep scan` with public rules when it has no token. |
 
 ## How the actions fit together
 
@@ -158,7 +158,7 @@ jobs:
       - uses: arcorbis/actions/delete-merged-branch@delete-merged-branch-vX.Y.Z
 ```
 
-`scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`, and reads the secret `GITLEAKS_LICENSE`. `semgrep` runs `semgrep ci` over the checked-out repository and reads the secret `SEMGREP_APP_TOKEN`. An organization secret does not reach a private repository on GitHub Free, so each private repository holds its own copy.
+`scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`, and reads the secret `GITLEAKS_LICENSE`. `semgrep` runs `semgrep ci` over the checked-out repository and reads the secret `SEMGREP_APP_TOKEN`. When that secret is empty, it runs `semgrep scan` with the public rules of `p/default`, reports to no Semgrep organization and fails on a finding; `semgrep ci` without a token scans nothing and succeeds. An organization secret does not reach a private repository on GitHub Free, so each private repository holds its own copy.
 
 ```yaml
 name: Security
