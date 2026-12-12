@@ -1,0 +1,23 @@
+name: Scan for secrets
+description: Runs gitleaks over the checked-out history, then removes what gitleaks left on the runner.
+inputs:
+  github-token:
+    description: Token that gitleaks reads the pull request with.
+    default: ${{ github.token }}
+  gitleaks-license:
+    description: Licence key that gitleaks requires for a repository of an organization.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Run gitleaks
+      uses: gitleaks/gitleaks-action@v3
+      env:
+        GITLEAKS_LICENSE: ${{ inputs.gitleaks-license }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+    - name: Clean up
+      if: always()
+      shell: bash
+      run: |
+        rm -f "${TMPDIR:-/tmp}"/gitleaks.tmp
+        rm -rf "${TMPDIR:-/tmp}"/gitleaks-*

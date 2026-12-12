@@ -13,6 +13,9 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `add-to-project` | Adds the issue of the event to an organization project, with a GitHub App token. A project's built-in auto-add serves one repository only. |
 | `closing-issues` | Fails a pull request into the default branch when its body does not name every issue closed by the pull requests merged into its head branch. |
 | `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. |
+| `delete-merged-branch` | Deletes the head branch of a merged pull request, unless a kept branch, a release branch or an open pull request needs it. |
+| `scan-for-secrets` | Runs gitleaks over the checked-out history. |
+| `semgrep` | Runs `semgrep ci` over the checked-out repository. |
 
 ## How the actions fit together
 
@@ -133,4 +136,67 @@ jobs:
           private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
 ```
 
-The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js` and `move-to-review/move-to-review.js`. There is no build step.
+`delete-merged-branch`, `scan-for-secrets` and `semgrep` serve the private repositories of the organization, which have no ruleset, secret scanning or code scanning on GitHub Free.
+
+The automatic deletion of head branches stays off in such a repository, because without a ruleset it would delete the development branch, the head of every promotion pull request. `delete-merged-branch` deletes the head branch of a merged pull request instead. It keeps the branches of `kept-branches` (default `["main", "develop"]`), the `release-please--` branches, a branch of another repository and a branch that an open pull request is based on, since deleting that base would close the pull request.
+
+```yaml
+name: Delete merged branch
+on:
+  pull_request:
+    types: [closed]
+permissions: {}
+jobs:
+  delete:
+    name: delete-merged-branch
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: arcorbis/actions/delete-merged-branch@delete-merged-branch-vX.Y.Z
+```
+
+`scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`, and reads the secret `GITLEAKS_LICENSE`. `semgrep` runs `semgrep ci` over the checked-out repository and reads the secret `SEMGREP_APP_TOKEN`. An organization secret does not reach a private repository on GitHub Free, so each private repository holds its own copy.
+
+```yaml
+name: Security
+on:
+  pull_request:
+  schedule:
+    - cron: 3 14 * * *
+  workflow_dispatch:
+permissions: {}
+jobs:
+  secrets:
+    name: scan-for-secrets
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: arcorbis/actions/scan-for-secrets@scan-for-secrets-vX.Y.Z
+        with:
+          gitleaks-license: ${{ secrets.GITLEAKS_LICENSE }}
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: arcorbis/actions/semgrep@semgrep-vX.Y.Z
+        with:
+          app-token: ${{ secrets.SEMGREP_APP_TOKEN }}
+```
+
+The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.

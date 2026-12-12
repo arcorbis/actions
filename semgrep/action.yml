@@ -1,0 +1,18 @@
+name: Semgrep
+description: Runs semgrep ci over the checked-out repository and reports to the Semgrep organization of the token.
+inputs:
+  app-token:
+    description: Semgrep App token of the organization.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: false
+    - name: Run Semgrep
+      shell: bash
+      env:
+        SEMGREP_APP_TOKEN: ${{ inputs.app-token }}
+      run: uvx semgrep==1.189.0 ci

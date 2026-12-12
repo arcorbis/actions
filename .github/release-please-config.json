@@ -12,6 +12,10 @@
     "closing-issues": {
       "component": "closing-issues"
     },
+    "delete-merged-branch": {
+      "component": "delete-merged-branch",
+      "initial-version": "1.0.0"
+    },
     "lock-uv": {
       "component": "lock-uv"
     },
@@ -26,6 +30,14 @@
     },
     "release": {
       "component": "release"
+    },
+    "scan-for-secrets": {
+      "component": "scan-for-secrets",
+      "initial-version": "1.0.0"
+    },
+    "semgrep": {
+      "component": "semgrep",
+      "initial-version": "1.0.0"
     }
   }
 }

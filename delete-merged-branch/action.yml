@@ -1,0 +1,20 @@
+name: Delete the merged branch
+description: Deletes the head branch of the merged pull request of the event, unless a kept branch, a release branch or an open pull request needs it.
+inputs:
+  token:
+    description: Token with the repository permission Contents, write, and Pull requests, read.
+    default: ${{ github.token }}
+  kept-branches:
+    description: JSON array of the branches that outlive every merge.
+    default: '["main", "develop"]'
+runs:
+  using: composite
+  steps:
+    - name: Delete the merged branch
+      uses: actions/github-script@v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        KEPT_BRANCHES: ${{ inputs.kept-branches }}
+      with:
+        github-token: ${{ inputs.token }}
+        script: await require(process.env.ACTION_PATH + '/delete-merged-branch.js').run({ github, context, core })
