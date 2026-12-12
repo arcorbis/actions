@@ -158,7 +158,7 @@ jobs:
       - uses: arcorbis/actions/delete-merged-branch@delete-merged-branch-vX.Y.Z
 ```
 
-`scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`, and reads the secret `GITLEAKS_LICENSE`. `semgrep` runs `semgrep ci` over the checked-out repository and reads the secret `SEMGREP_APP_TOKEN`. When that secret is empty, it runs `semgrep scan` with the public rules of `p/default`, reports to no Semgrep organization and fails on a finding; `semgrep ci` without a token scans nothing and succeeds. An organization secret does not reach a private repository on GitHub Free, so each private repository holds its own copy.
+`scan-for-secrets` and `semgrep` read their keys from Bitwarden Secrets Manager. A project `ci-tools` holds `GITLEAKS_LICENSE` and `SEMGREP_APP_TOKEN`, and a machine account reads that project only. An organization secret does not reach a private repository on GitHub Free, so each private repository holds the machine account's access token in the secret `BWS_CI_TOKEN`, and the Bitwarden secret IDs in the variables `CI_BWS_GITLEAKS_LICENSE_ID` and `CI_BWS_SEMGREP_APP_TOKEN_ID`. `scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`. `semgrep` runs `semgrep ci` over the checked-out repository. Without a token or a secret ID, it runs `semgrep scan` with the public rules of `p/default`, reports to no Semgrep organization and fails on a finding; `semgrep ci` without a token scans nothing and succeeds.
 
 ```yaml
 name: Security
@@ -183,7 +183,8 @@ jobs:
           persist-credentials: false
       - uses: arcorbis/actions/scan-for-secrets@scan-for-secrets-vX.Y.Z
         with:
-          gitleaks-license: ${{ secrets.GITLEAKS_LICENSE }}
+          bws-access-token: ${{ secrets.BWS_CI_TOKEN }}
+          gitleaks-license-id: ${{ vars.CI_BWS_GITLEAKS_LICENSE_ID }}
   semgrep:
     name: semgrep
     runs-on: ubuntu-latest
@@ -196,7 +197,8 @@ jobs:
           persist-credentials: false
       - uses: arcorbis/actions/semgrep@semgrep-vX.Y.Z
         with:
-          app-token: ${{ secrets.SEMGREP_APP_TOKEN }}
+          bws-access-token: ${{ secrets.BWS_CI_TOKEN }}
+          app-token-id: ${{ vars.CI_BWS_SEMGREP_APP_TOKEN_ID }}
 ```
 
 The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.
