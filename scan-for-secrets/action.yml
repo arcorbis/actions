@@ -1,35 +1,44 @@
 name: Scan for secrets
-description: Reads the gitleaks licence from Bitwarden Secrets Manager, runs gitleaks over the checked-out history, then removes what gitleaks left on the runner.
+description: Reads the gitleaks licence from Google Secret Manager through GitHub OIDC, runs gitleaks over the checked-out history, then removes what it left on the runner.
 inputs:
   github-token:
     description: Token that gitleaks reads the pull request with.
     default: ${{ github.token }}
-  bws-access-token:
-    description: Access token of the Bitwarden machine account that reads the licence.
+  workload-identity-provider:
+    description: Full name of the Workload Identity provider that trusts the repository.
     required: true
-  gitleaks-license-id:
-    description: Bitwarden secret ID of the gitleaks licence key.
+  project-id:
+    description: Google Cloud project that holds the licence secret.
     required: true
-  bws-cloud-region:
-    description: Bitwarden cloud region, us or eu.
-    default: us
+  license-secret:
+    description: Secret Manager secret that holds the gitleaks licence key.
+    default: ci-gitleaks-license
 runs:
   using: composite
   steps:
-    - name: Read the licence
-      uses: bitwarden/sm-action@v3.0.1
+    - name: Authenticate to Google
+      uses: google-github-actions/auth@v3.0.0
       with:
-        access_token: ${{ inputs.bws-access-token }}
-        cloud_region: ${{ inputs.bws-cloud-region }}
+        project_id: ${{ inputs.project-id }}
+        workload_identity_provider: ${{ inputs.workload-identity-provider }}
+    - name: Read the licence
+      id: license
+      uses: google-github-actions/get-secretmanager-secrets@v3.0.0
+      with:
         secrets: |
-          ${{ inputs.gitleaks-license-id }} > GITLEAKS_LICENSE
+          gitleaks_license:${{ inputs.project-id }}/${{ inputs.license-secret }}
+    - name: Remove the Google credential file
+      shell: bash
+      run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
     - name: Run gitleaks
       uses: gitleaks/gitleaks-action@v3
       env:
+        GITLEAKS_LICENSE: ${{ steps.license.outputs.gitleaks_license }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
     - name: Clean up
       if: always()
       shell: bash
       run: |
+        rm -f "${GOOGLE_APPLICATION_CREDENTIALS:-}"
         rm -f "${TMPDIR:-/tmp}"/gitleaks.tmp
         rm -rf "${TMPDIR:-/tmp}"/gitleaks-*
