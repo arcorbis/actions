@@ -3,9 +3,6 @@
   "release-type": "simple",
   "bootstrap-sha": "55fe4384a4230b7c61bb61e2e7c6fde6cb1bba1c",
   "packages": {
-    ".": {
-      "include-component-in-tag": false
-    },
     "add-to-project": {
       "component": "add-to-project"
     },
