@@ -2,7 +2,7 @@
 
 Shared composite actions and reusable workflows for the projects of the arcorbis organization. A caller pins each one by its own release tag and passes its own `runs-on`. Every other action a workflow uses is pinned by tag too. The repository is public and holds no secret.
 
-Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`, for example `move-to-review-v1.4.1`, and it changes only when a file under the action's directory changes. A caller pins an action by its own tag, `arcorbis/actions/move-to-review@move-to-review-vX.Y.Z`. The repository tag `vX.Y.Z` still releases on every change. `move-to-review` runs the parser of `closing-issues/closing-issues.js`: a change to that parser also touches `move-to-review/`, so that both actions release.
+Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`, for example `move-to-review-v1.4.1`, and it changes only when a file under the action's directory changes. A caller pins an action by its own tag, `arcorbis/actions/move-to-review@move-to-review-vX.Y.Z`. The repository itself does not release. `move-to-review` runs the parser of `closing-issues/closing-issues.js`: a change to that parser also touches `move-to-review/`, so that both actions release.
 
 | Action | Does |
 |---|---|
@@ -13,6 +13,9 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `add-to-project` | Adds the issue of the event to an organization project, with a GitHub App token. A project's built-in auto-add serves one repository only. |
 | `closing-issues` | Fails a pull request into the default branch when its body does not name every issue closed by the pull requests merged into its head branch. |
 | `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. |
+| `delete-merged-branch` | Deletes the head branch of a merged pull request, unless a kept branch, a release branch or an open pull request needs it. |
+| `scan-for-secrets` | Runs gitleaks over the checked-out history. |
+| `semgrep` | Runs `semgrep ci` over the checked-out repository, or `semgrep scan` with public rules when it has no token. |
 
 ## How the actions fit together
 
@@ -133,4 +136,69 @@ jobs:
           private-key: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
 ```
 
-The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js` and `move-to-review/move-to-review.js`. There is no build step.
+`delete-merged-branch`, `scan-for-secrets` and `semgrep` serve the private repositories of the organization, which have no ruleset, secret scanning or code scanning on GitHub Free.
+
+The automatic deletion of head branches stays off in such a repository, because without a ruleset it would delete the development branch, the head of every promotion pull request. `delete-merged-branch` deletes the head branch of a merged pull request instead. It keeps the branches of `kept-branches` (default `["main", "develop"]`), the `release-please--` branches, a branch of another repository and a branch that an open pull request is based on, since deleting that base would close the pull request.
+
+```yaml
+name: Delete merged branch
+on:
+  pull_request:
+    types: [closed]
+permissions: {}
+jobs:
+  delete:
+    name: delete-merged-branch
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: arcorbis/actions/delete-merged-branch@delete-merged-branch-vX.Y.Z
+```
+
+`scan-for-secrets` and `semgrep` read their keys from Bitwarden Secrets Manager. A project `ci-tools` holds `GITLEAKS_LICENSE` and `SEMGREP_APP_TOKEN`, and a machine account reads that project only. An organization secret does not reach a private repository on GitHub Free, so each private repository holds the machine account's access token in the secret `BWS_CI_TOKEN`, and the Bitwarden secret IDs in the variables `CI_BWS_GITLEAKS_LICENSE_ID` and `CI_BWS_SEMGREP_APP_TOKEN_ID`. `scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`. `semgrep` runs `semgrep ci` over the checked-out repository. Without a token or a secret ID, it runs `semgrep scan` with the public rules of `p/default`, reports to no Semgrep organization and fails on a finding; `semgrep ci` without a token scans nothing and succeeds.
+
+```yaml
+name: Security
+on:
+  pull_request:
+  schedule:
+    - cron: 3 14 * * *
+  workflow_dispatch:
+permissions: {}
+jobs:
+  secrets:
+    name: scan-for-secrets
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: arcorbis/actions/scan-for-secrets@scan-for-secrets-vX.Y.Z
+        with:
+          bws-access-token: ${{ secrets.BWS_CI_TOKEN }}
+          gitleaks-license-id: ${{ vars.CI_BWS_GITLEAKS_LICENSE_ID }}
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: arcorbis/actions/semgrep@semgrep-vX.Y.Z
+        with:
+          bws-access-token: ${{ secrets.BWS_CI_TOKEN }}
+          app-token-id: ${{ vars.CI_BWS_SEMGREP_APP_TOKEN_ID }}
+```
+
+The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.

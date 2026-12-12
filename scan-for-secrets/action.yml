@@ -1,0 +1,35 @@
+name: Scan for secrets
+description: Reads the gitleaks licence from Bitwarden Secrets Manager, runs gitleaks over the checked-out history, then removes what gitleaks left on the runner.
+inputs:
+  github-token:
+    description: Token that gitleaks reads the pull request with.
+    default: ${{ github.token }}
+  bws-access-token:
+    description: Access token of the Bitwarden machine account that reads the licence.
+    required: true
+  gitleaks-license-id:
+    description: Bitwarden secret ID of the gitleaks licence key.
+    required: true
+  bws-cloud-region:
+    description: Bitwarden cloud region, us or eu.
+    default: us
+runs:
+  using: composite
+  steps:
+    - name: Read the licence
+      uses: bitwarden/sm-action@v3.0.1
+      with:
+        access_token: ${{ inputs.bws-access-token }}
+        cloud_region: ${{ inputs.bws-cloud-region }}
+        secrets: |
+          ${{ inputs.gitleaks-license-id }} > GITLEAKS_LICENSE
+    - name: Run gitleaks
+      uses: gitleaks/gitleaks-action@v3
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+    - name: Clean up
+      if: always()
+      shell: bash
+      run: |
+        rm -f "${TMPDIR:-/tmp}"/gitleaks.tmp
+        rm -rf "${TMPDIR:-/tmp}"/gitleaks-*

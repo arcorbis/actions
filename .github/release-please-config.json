@@ -3,14 +3,15 @@
   "release-type": "simple",
   "bootstrap-sha": "55fe4384a4230b7c61bb61e2e7c6fde6cb1bba1c",
   "packages": {
-    ".": {
-      "include-component-in-tag": false
-    },
     "add-to-project": {
       "component": "add-to-project"
     },
     "closing-issues": {
       "component": "closing-issues"
+    },
+    "delete-merged-branch": {
+      "component": "delete-merged-branch",
+      "initial-version": "1.0.0"
     },
     "lock-uv": {
       "component": "lock-uv"
@@ -26,6 +27,14 @@
     },
     "release": {
       "component": "release"
+    },
+    "scan-for-secrets": {
+      "component": "scan-for-secrets",
+      "initial-version": "1.0.0"
+    },
+    "semgrep": {
+      "component": "semgrep",
+      "initial-version": "1.0.0"
     }
   }
 }
