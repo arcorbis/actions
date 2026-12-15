@@ -18,4 +18,4 @@ Overrides of this repository. Every other value is the default of the `arcorbis-
 
 | Key | Value |
 |---|---|
-| Gate command | the `ci` check: actionlint and `uvx zizmor==1.33.1 --offline .`; the actions are plain JavaScript run as they are, with no build step |
+| Gate command | the `ci` check: actionlint, `uvx zizmor==1.33.1 --offline .` and `node --test`; the actions are plain JavaScript run as they are, with no build step |

@@ -54,7 +54,8 @@ runs:
       uses: actions/github-script@v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
         RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
         PULL_REQUEST: ${{ steps.release.outputs.pr }}
       with:
-        script: require(process.env.ACTION_PATH + '/release.js').runRelease(core)
+        script: require(process.env.ACTION_PATH + '/release.js').runRelease({ core, context })

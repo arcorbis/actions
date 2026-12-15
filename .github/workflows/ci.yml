@@ -27,3 +27,9 @@ jobs:
         run: |
           "$RUNNER_TEMP/actionlint"
           uvx zizmor==1.33.1 --offline .
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Test
+        run: node --test

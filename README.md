@@ -2,7 +2,7 @@
 
 Shared composite actions and reusable workflows for the projects of the arcorbis organization. A caller pins each one by its own release tag and passes its own `runs-on`. Every other action a workflow uses is pinned by tag too. The repository is public and holds no secret.
 
-Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`, for example `move-to-review-v1.4.1`, and it changes only when a file under the action's directory changes. A caller pins an action by its own tag, `arcorbis/actions/move-to-review@move-to-review-vX.Y.Z`. The repository itself does not release. `move-to-review` runs the parser of `closing-issues/closing-issues.js`: a change to that parser also touches `move-to-review/`, so that both actions release.
+Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`, for example `move-to-review-v1.4.1`, and it changes only when a file under the action's directory changes. A caller pins an action by its own tag, `arcorbis/actions/move-to-review@move-to-review-vX.Y.Z`. The repository itself does not release. `move-to-review` runs the parser of `closing-issues/closing-issues.js`: a change to that parser also touches `move-to-review/`, so that both actions release. `logging/` belongs to no package: a change to it also touches each action that uses it, so that each one releases.
 
 | Action | Does |
 |---|---|
@@ -63,6 +63,9 @@ flowchart LR
 |---|---|
 | `<action>/action.yml` | A composite action |
 | `<action>/<action>.js` | The script of an action that runs JavaScript, without a build step |
+| `logging/logging.js` | The logger of the JavaScript actions: human text and OpenTelemetry JSON lines |
+| `logging/emit.js` | The command that writes one event from a shell step |
+| `logging/*.test.js` | Tests of `logging/`, run by `node --test` |
 | `.github/workflows/release.yml` | This repository's own release: `release`, `merge-release` and `merge-back` from the working tree |
 | `.github/workflows/ci.yml` | Checks of this repository |
 | `docs/workflow.md` | Overrides of the shared workflow |
@@ -201,4 +204,50 @@ jobs:
           app-token-id: ${{ vars.CI_BWS_SEMGREP_APP_TOKEN_ID }}
 ```
 
-The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.
+The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step. The shell steps of `lock-uv`, `merge-back` and `semgrep` run `node`, which the runner provides.
+
+## Log lines
+
+Each event writes readable text and one JSON line that follows the OpenTelemetry log data model and the `logging` skill of `arcorbis-observability`. The GitHub page shows the text, as a plain line, a warning or an error annotation, and a folded group titled `Log lines` holds the JSON lines for a collector.
+
+A JavaScript action records its events through `logging/logging.js` and writes the group once, at the end of the step, failure included. A shell step runs `node "$GITHUB_ACTION_PATH/../logging/emit.js"` once per event:
+
+```bash
+node "$GITHUB_ACTION_PATH/../logging/emit.js" --action merge-back --level INFO --event merge_back.merged \
+  --body "release branch merged back" --text "Merged main into develop." \
+  --int merge_back.attempt.count=1 vcs.ref.head.name=main vcs.ref.base.name=develop
+```
+
+`--int key=value` writes an integer, `key=value` a string, and `--title` the title of a warning or error annotation. An event without `--text` writes no text: an action that fails shows the error itself.
+
+The resource holds `service.namespace` `arcorbis-actions`, `service.name` the action directory, `service.version` the tag the caller pinned (`ACTION_REF`, set from `github.action_ref` in each action's `env`), `deployment.environment.name` `ci`, a random `service.instance.id` and `process.pid`. Every line carries `vcs.repository.name`, `cicd.pipeline.name`, `cicd.pipeline.run.id` and `cicd.pipeline.task.name`. A failure adds `error.type`, `exception.type`, `exception.stacktrace` with paths relative to this repository, `http.response.status_code` for an API error, and `exception.message` only for a `SafeError`. A warning or an error from a script adds `code.function.name`, `code.file.path` and `code.line.number`. A value that looks like a token, a credential, an e-mail address or a home path is left out.
+
+| Event | Level | Attributes | Action |
+|---|---|---|---|
+| `branch.deleted` | INFO | `vcs.change.id`, `vcs.ref.head.name` | `delete-merged-branch` |
+| `branch.kept` | INFO | `vcs.change.id`, `vcs.ref.head.name`, `branch.kept.reason`: `not_merged`, `other_repository`, `kept` or `stacked` | `delete-merged-branch` |
+| `branch.delete.failed` | ERROR | `vcs.change.id`, `vcs.ref.head.name`, failure | `delete-merged-branch` |
+| `closing_issues.checked` | INFO | `vcs.change.id`, `vcs.ref.head.name`, `vcs.ref.base.name`, `closing_issues.result`: `complete`, `missing` or `other_base`, `closing_issues.count`, `closing_issues.missing.count` | `closing-issues` |
+| `closing_issues.check.failed` | ERROR | `vcs.change.id`, failure | `closing-issues` |
+| `move_to_review.skipped` | INFO | `vcs.change.id`, `move_to_review.skipped.reason`: `draft` or `no_issue` | `move-to-review` |
+| `issue.moved` | INFO | `vcs.change.id`, `issue.repository.name`, `issue.number`, `issue.project.title`, `issue.previous_status`, `issue.status` | `move-to-review` |
+| `issue.move.failed` | WARN | `vcs.change.id`, `issue.repository.name`, `issue.number`, failure | `move-to-review` |
+| `move_to_review.failed` | ERROR | `vcs.change.id`, failure | `move-to-review` |
+| `release.created` | INFO | `release.count`, `release.tag_names` | `release` |
+| `release.pull_request.updated` | INFO | `vcs.change.id`, `vcs.ref.head.name` | `release` |
+| `release.read.failed` | ERROR | failure | `release` |
+| `release.merged` | INFO | `vcs.change.id`, `vcs.ref.head.revision`, `release.merge.method`, `release.required_checks.count` | `merge-release` |
+| `release.merge.failed` | ERROR | `vcs.change.id`, failure | `merge-release` |
+| `uv_lock.unchanged` | INFO | `vcs.change.id`, `vcs.ref.head.name` | `lock-uv` |
+| `uv_lock.pushed` | INFO | `vcs.change.id`, `vcs.ref.head.name` | `lock-uv` |
+| `uv_lock.refused` | ERROR | `vcs.change.id` | `lock-uv` |
+| `merge_back.merged` | INFO | `vcs.ref.head.name`, `vcs.ref.base.name`, `merge_back.attempt.count` | `merge-back` |
+| `merge_back.skipped` | INFO | `vcs.ref.head.name`, `vcs.ref.base.name` | `merge-back` |
+| `merge_back.retried` | WARN | `vcs.ref.head.name`, `vcs.ref.base.name`, `merge_back.attempt.count` | `merge-back` |
+| `merge_back.conflicted` | ERROR | `vcs.ref.head.name`, `vcs.ref.base.name`, `merge_back.conflict.count` | `merge-back` |
+| `merge_back.failed` | ERROR | `vcs.ref.head.name`, `vcs.ref.base.name` | `merge-back` |
+| `merge_back.push.refused` | ERROR | `vcs.ref.head.name`, `vcs.ref.base.name` | `merge-back` |
+| `merge_back.exhausted` | ERROR | `vcs.ref.head.name`, `vcs.ref.base.name`, `merge_back.attempt.count` | `merge-back` |
+| `semgrep.public_rules` | WARN | `semgrep.config` | `semgrep` |
+
+In `merge-back`, `vcs.ref.head.name` is the released branch and `vcs.ref.base.name` the branch it merges into. The text of `merge_back.conflicted` lists the conflicting files; the line holds their count only.

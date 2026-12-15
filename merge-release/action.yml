@@ -37,6 +37,7 @@ runs:
       uses: actions/github-script@v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
         CHECKS_TOKEN: ${{ github.token }}
         MERGE_TOKEN: ${{ steps.token.outputs.token }}
         GH_REPO: ${{ github.repository }}
@@ -46,4 +47,4 @@ runs:
         REQUIRED_CHECKS_JSON: ${{ inputs.required-checks }}
         REQUIRED_CHECKS_TIMEOUT: ${{ inputs.required-checks-timeout-seconds }}
       with:
-        script: await require(process.env.ACTION_PATH + '/merge-release.js').runMerge()
+        script: await require(process.env.ACTION_PATH + '/merge-release.js').runMerge({ core, context })

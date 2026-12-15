@@ -1,5 +1,8 @@
 'use strict';
 
+const path = require('node:path');
+const { SafeError, createLogger } = require(path.join(__dirname, '..', 'logging', 'logging.js'));
+
 const KEYWORD = /(?<![\w-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)[ \t]*:?[ \t]+(?:([\w.-]+\/[\w.-]+))?#(\d+)(?!\w)/gi;
 
 function stripFences(body) {
@@ -62,9 +65,9 @@ async function issueState(github, reference) {
 
 const cell = (text) => String(text).replace(/\|/g, '\\|');
 
-async function run({ github, context, core }) {
+async function check({ github, context, core, logger }) {
   if (context.eventName !== 'pull_request' && context.eventName !== 'pull_request_target') {
-    throw new Error('closing-issues runs on pull_request events only.');
+    throw new SafeError('closing-issues runs on pull_request events only.');
   }
   const { owner, repo: name } = context.repo;
   const repo = `${owner}/${name}`;
@@ -72,10 +75,18 @@ async function run({ github, context, core }) {
   const { data: pull } = await github.rest.pulls.get({ owner, repo: name, pull_number: number });
   const defaultBranch = context.payload.repository?.default_branch
     ?? (await github.rest.repos.get({ owner, repo: name })).data.default_branch;
+  const attributes = {
+    'vcs.change.id': number, 'vcs.ref.head.name': pull.head.ref, 'vcs.ref.base.name': pull.base.ref,
+  };
 
   if (pull.base.ref !== defaultBranch) {
-    await core.summary.addRaw(`Pull request #${number} targets \`${pull.base.ref}\`, not the default branch \`${defaultBranch}\`. No check.`, true).write();
-    return;
+    const text = `Pull request #${number} targets \`${pull.base.ref}\`, not the default branch \`${defaultBranch}\`. No check.`;
+    logger.info({
+      event: 'closing_issues.checked', body: 'closing issues checked', text,
+      attributes: { ...attributes, 'closing_issues.result': 'other_base' },
+    });
+    await core.summary.addRaw(text, true).write();
+    return { number, missing: [] };
   }
 
   const declared = new Set(closingReferences(pull.body, repo));
@@ -99,11 +110,41 @@ async function run({ github, context, core }) {
     rows.push([cell(reference), cell(closedBy), status]);
   }
 
+  logger.info({
+    event: 'closing_issues.checked',
+    body: 'closing issues checked',
+    text: missing.length
+      ? `Pull request #${number} misses ${missing.length} of ${closers.size} issues that its steps close.`
+      : `Pull request #${number} names every open issue that its steps close.`,
+    attributes: {
+      ...attributes,
+      'closing_issues.result': missing.length ? 'missing' : 'complete',
+      'closing_issues.count': closers.size,
+      'closing_issues.missing.count': missing.length,
+    },
+  });
   core.summary.addHeading('Closing issues', 2);
   if (rows.length > 1) core.summary.addTable(rows);
   else core.summary.addRaw('No pull request merged into the head branch closes an issue.', true);
   await core.summary.write();
+  return { number, missing };
+}
 
+async function run({ github, context, core }, env = process.env) {
+  const logger = createLogger({ core, context, action: 'closing-issues', env });
+  let outcome;
+  try {
+    outcome = await check({ github, context, core, logger });
+  } catch (error) {
+    logger.error({
+      event: 'closing_issues.check.failed', body: 'closing issue check failed', error,
+      attributes: { 'vcs.change.id': context.payload.pull_request?.number },
+    });
+    throw error;
+  } finally {
+    logger.flush();
+  }
+  const { number, missing } = outcome;
   if (missing.length) {
     const lines = missing.map((reference) => `Closes ${reference}`).join('\n');
     throw new Error(`The body of pull request #${number} must name every issue closed by the steps. Add:\n${lines}`);

@@ -11,6 +11,7 @@ runs:
       uses: actions/github-script@v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
       with:
         github-token: ${{ inputs.token }}
         script: await require(process.env.ACTION_PATH + '/closing-issues.js').run({ github, context, core })

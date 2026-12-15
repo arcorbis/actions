@@ -29,11 +29,16 @@ runs:
         enable-cache: false
     - name: Run Semgrep
       shell: bash
+      env:
+        ACTION_REF: ${{ github.action_ref }}
       run: |
         if [ -n "${SEMGREP_APP_TOKEN:-}" ]; then
           uvx semgrep==1.189.0 ci
         else
           unset SEMGREP_APP_TOKEN
-          echo "::warning title=Semgrep::No Semgrep token. The scan uses the public rules of p/default and reports to no Semgrep organization."
+          node "$GITHUB_ACTION_PATH/../logging/emit.js" --action semgrep --level WARN --event semgrep.public_rules \
+            --body "semgrep scan uses the public rules" --title Semgrep \
+            --text "No Semgrep token. The scan uses the public rules of p/default and reports to no Semgrep organization." \
+            semgrep.config=p/default
           uvx semgrep==1.189.0 scan --config p/default --metrics off --error
         fi

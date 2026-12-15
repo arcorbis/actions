@@ -28,14 +28,17 @@ runs:
       id: branch
       shell: bash
       env:
+        ACTION_REF: ${{ github.action_ref }}
         GH_TOKEN: ${{ steps.token.outputs.token }}
         GH_REPO: ${{ github.repository }}
         PULL_REQUEST: ${{ inputs.pull-request-number }}
       run: |
         set -euo pipefail
+        emit() { node "$GITHUB_ACTION_PATH/../logging/emit.js" --action lock-uv "$@"; }
         pull_request=$(gh api "repos/$GH_REPO/pulls/$PULL_REQUEST")
         if [ "$(jq -r '.head.repo.full_name' <<< "$pull_request")" != "$GH_REPO" ]; then
-          echo "Pull request $PULL_REQUEST comes from another repository." >&2
+          emit --level ERROR --event uv_lock.refused --body "release pull request of another repository refused" \
+            --text "Pull request $PULL_REQUEST comes from another repository." --int "vcs.change.id=$PULL_REQUEST"
           exit 1
         fi
         echo "ref=$(jq -r '.head.ref' <<< "$pull_request")" >> "$GITHUB_OUTPUT"
@@ -52,16 +55,24 @@ runs:
     - name: Write the version into uv.lock
       shell: bash
       env:
+        ACTION_REF: ${{ github.action_ref }}
         GH_TOKEN: ${{ steps.token.outputs.token }}
         APP_SLUG: ${{ steps.token.outputs.app-slug }}
         BRANCH: ${{ steps.branch.outputs.ref }}
+        PULL_REQUEST: ${{ inputs.pull-request-number }}
         REPOSITORY: ${{ github.repository }}
       run: |
         set -euo pipefail
+        emit() {
+          node "$GITHUB_ACTION_PATH/../logging/emit.js" --action lock-uv "$@" \
+            --int "vcs.change.id=$PULL_REQUEST" "vcs.ref.head.name=$BRANCH"
+        }
         uv lock
         uv lock --check
         git diff --check -- uv.lock
         if git diff --quiet -- uv.lock; then
+          emit --level INFO --event uv_lock.unchanged --body "uv.lock unchanged" \
+            --text "uv.lock of $BRANCH already holds the released version."
           exit 0
         fi
         user_id=$(gh api "users/$APP_SLUG[bot]" --jq .id)
@@ -72,3 +83,4 @@ runs:
         credential=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
         git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $credential" \
           push "https://github.com/$REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
+        emit --level INFO --event uv_lock.pushed --body "uv.lock pushed" --text "Pushed uv.lock to $BRANCH."

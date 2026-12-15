@@ -21,6 +21,7 @@ runs:
       uses: actions/github-script@v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
       with:
         script: await require(process.env.ACTION_PATH + '/move-to-review.js').repositories({ context, core })
     - name: Create the App token
@@ -39,6 +40,7 @@ runs:
       uses: actions/github-script@v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
         STATUS_FIELD: ${{ inputs.status-field }}
         STATUS_OPTION: ${{ inputs.status-option }}
       with:

@@ -35,6 +35,7 @@ runs:
       shell: bash
       working-directory: merge-back-worktree
       env:
+        ACTION_REF: ${{ github.action_ref }}
         GH_TOKEN: ${{ steps.token.outputs.token }}
         APP_SLUG: ${{ steps.token.outputs.app-slug }}
         REPOSITORY: ${{ github.repository }}
@@ -42,6 +43,10 @@ runs:
         TARGET_BRANCH: ${{ inputs.target-branch }}
       run: |
         set -euo pipefail
+        emit() {
+          node "$GITHUB_ACTION_PATH/../logging/emit.js" --action merge-back "$@" \
+            "vcs.ref.head.name=$SOURCE_BRANCH" "vcs.ref.base.name=$TARGET_BRANCH"
+        }
         user_id=$(gh api "users/$APP_SLUG[bot]" --jq .id)
         git config user.name "$APP_SLUG[bot]"
         git config user.email "$user_id+$APP_SLUG[bot]@users.noreply.github.com"
@@ -56,28 +61,37 @@ runs:
           target=$(git rev-parse refs/remotes/merge-back/target)
           git reset --hard "$target"
           if git merge-base --is-ancestor refs/remotes/merge-back/source HEAD; then
-            echo "$TARGET_BRANCH already contains $SOURCE_BRANCH."
+            emit --level INFO --event merge_back.skipped --body "release branch already merged back" \
+              --text "$TARGET_BRANCH already contains $SOURCE_BRANCH."
             exit 0
           fi
           if ! git merge --ff --no-edit -m "Merge branch '$SOURCE_BRANCH' into $TARGET_BRANCH" refs/remotes/merge-back/source; then
             conflicts=$(git diff --name-only --diff-filter=U)
             if [ -n "$conflicts" ]; then
-              echo "Merging $SOURCE_BRANCH into $TARGET_BRANCH conflicts. Merge by hand. Conflicting files:" >&2
-              echo "$conflicts" >&2
+              emit --level ERROR --event merge_back.conflicted --body "merge back conflicted" \
+                --text "Merging $SOURCE_BRANCH into $TARGET_BRANCH conflicts. Merge by hand. Conflicting files:"$'\n'"$conflicts" \
+                --int "merge_back.conflict.count=$(grep -c '' <<< "$conflicts")"
             else
-              echo "Merging $SOURCE_BRANCH into $TARGET_BRANCH failed." >&2
+              emit --level ERROR --event merge_back.failed --body "merge back failed" \
+                --text "Merging $SOURCE_BRANCH into $TARGET_BRANCH failed."
             fi
             exit 1
           fi
           if git -c "$header" push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"; then
+            emit --level INFO --event merge_back.merged --body "release branch merged back" \
+              --text "Merged $SOURCE_BRANCH into $TARGET_BRANCH." --int "merge_back.attempt.count=$attempt"
             exit 0
           fi
           current=$(git -c "$header" ls-remote "$remote" "refs/heads/$TARGET_BRANCH" | cut -f1)
           if [ "$current" = "$target" ]; then
-            echo "The push to $TARGET_BRANCH was refused." >&2
+            emit --level ERROR --event merge_back.push.refused --body "merge back push refused" \
+              --text "The push to $TARGET_BRANCH was refused."
             exit 1
           fi
-          echo "$TARGET_BRANCH moved during attempt $attempt of $attempts."
+          emit --level WARN --event merge_back.retried --body "merge back retried after the target branch moved" \
+            --text "$TARGET_BRANCH moved during attempt $attempt of $attempts." --int "merge_back.attempt.count=$attempt"
         done
-        echo "$SOURCE_BRANCH is not merged into $TARGET_BRANCH after $attempts attempts." >&2
+        emit --level ERROR --event merge_back.exhausted --body "merge back attempts exhausted" \
+          --text "$SOURCE_BRANCH is not merged into $TARGET_BRANCH after $attempts attempts." \
+          --int "merge_back.attempt.count=$attempts"
         exit 1
