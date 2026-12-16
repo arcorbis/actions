@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/arcorbis/actions/compare/terraform-plan-v1.0.0...terraform-plan-v1.0.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* print the terraform errors of a failed run ([#66](https://github.com/arcorbis/actions/issues/66)) ([da15e34](https://github.com/arcorbis/actions/commit/da15e34d01ea4ac6629e1b13eeaa253a7a24a736))
+
 ## 1.0.0 (2026-12-16)
 
 
