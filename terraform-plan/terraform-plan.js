@@ -87,6 +87,18 @@ function run(args, environment, logFile) {
   return result;
 }
 
+// Prints the first line of each Terraform error as a workflow error. Values of secrets are already masked.
+function reportErrors(result) {
+  const seen = new Set();
+  for (const line of `${result.stdout || ''}\n${result.stderr || ''}`.split('\n')) {
+    const match = /^[│\s]*Error: (.+)$/.exec(line);
+    if (!match || seen.has(match[1].trim()) || seen.size >= 20) continue;
+    seen.add(match[1].trim());
+    const text = match[1].trim().replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    process.stdout.write(`::error::${text}\n`);
+  }
+}
+
 function output(name, value) {
   fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
 }
@@ -132,7 +144,9 @@ function init(root, directory, environment) {
     fs.writeFileSync(file, `${backend}\n`, { mode: 0o600 });
     args.push(`-backend-config=${file}`);
   }
-  if (run(args, environment, path.join(directory, 'init.log')).status !== 0) {
+  const initialised = run(args, environment, path.join(directory, 'init.log'));
+  if (initialised.status !== 0) {
+    reportErrors(initialised);
     throw new Failure('Terraform init failed. Check the backend configuration and the credentials.');
   }
 }
@@ -151,10 +165,14 @@ function planRoot(lock) {
     path.join(directory, 'plan.log'),
   );
   if (planned.status !== 0 && planned.status !== 2) {
-    throw new Failure('Terraform plan failed. Reproduce it in a trusted session to read the diagnostics.');
+    reportErrors(planned);
+    throw new Failure('Terraform plan failed. Its errors are above.');
   }
   const shown = run([`-chdir=${root}`, 'show', '-json', planFile], environment);
-  if (shown.status !== 0) throw new Failure('Terraform show failed.');
+  if (shown.status !== 0) {
+    reportErrors(shown);
+    throw new Failure('Terraform show failed.');
+  }
   fs.writeFileSync(planJson, shown.stdout, { mode: 0o600 });
   const changes = changesOf(JSON.parse(shown.stdout));
   const print = fingerprint(changes);
