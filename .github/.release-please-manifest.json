@@ -1,1 +1,1 @@
-{"add-to-project":"1.4.0","closing-issues":"1.4.0","lock-uv":"1.4.0","merge-back":"1.4.0","merge-release":"1.4.0","move-to-review":"1.4.0","release":"1.4.0","delete-merged-branch":"1.0.0","scan-for-secrets":"1.0.0","semgrep":"1.0.0"}
+{"add-to-project":"1.4.0","closing-issues":"1.4.0","lock-uv":"1.4.0","merge-back":"1.4.0","merge-release":"1.4.0","move-to-review":"1.4.0","release":"1.4.0","delete-merged-branch":"1.0.0","scan-for-secrets":"1.0.0","semgrep":"1.0.0","terraform-plan":"1.0.0","terraform-apply":"1.0.0"}
