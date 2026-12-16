@@ -1,26 +1,23 @@
-name: Terraform
-description: Plans one Terraform root to a saved plan with a summary and a fingerprint, or applies the saved plan of an earlier plan step of the same job, with Google credentials from workload identity federation and secrets from Secret Manager.
+name: Terraform plan
+description: Installs Terraform, authenticates to Google through workload identity federation, and plans one Terraform root with a summary and a fingerprint.
 inputs:
-  command:
-    description: plan, or apply to apply the saved plan of the root.
-    required: true
   working-directory:
     description: Terraform root, relative to the repository.
     required: true
   terraform-version:
-    description: Exact Terraform version, for plan.
-    default: ""
+    description: Exact Terraform version.
+    required: true
   gcp-project:
     description: Google Cloud project of the workload identity pool. Empty skips Google authentication and secrets.
     default: ""
   workload-identity-provider:
     description: Full name of the workload identity provider.
     default: ""
+  backend-config:
+    description: Content of a backend configuration file, in HCL.
+    default: ""
   secrets:
     description: One environment variable of Terraform per line. NAME=SECRET takes the latest version of the secret, given by its full resource name; NAME=SECRET#key takes a key of that version read as a JSON object.
-    default: ""
-  backend-config:
-    description: Content of a backend configuration file, in HCL, passed to terraform init.
     default: ""
   lock:
     description: false plans without the state lock, for a plan that is never applied.
@@ -33,7 +30,7 @@ outputs:
     description: SHA-256 of the sorted addresses and actions of the plan.
     value: ${{ steps.terraform.outputs.fingerprint }}
   plan-json:
-    description: Path of the plan in JSON, for checks between plan and apply.
+    description: Path of the plan in JSON, for checks in the calling workflow.
     value: ${{ steps.terraform.outputs.plan-json }}
 runs:
   using: composite
@@ -42,12 +39,13 @@ runs:
       id: inputs
       shell: bash
       env:
-        COMMAND: ${{ inputs.command }}
+        TF_ROOT: ${{ inputs.working-directory }}
         TERRAFORM_VERSION: ${{ inputs.terraform-version }}
+        GCP_PROJECT: ${{ inputs.gcp-project }}
+        WORKLOAD_IDENTITY_PROVIDER: ${{ inputs.workload-identity-provider }}
         TF_SECRETS: ${{ inputs.secrets }}
-      run: node "$GITHUB_ACTION_PATH/terraform.js" inputs
+      run: node "$GITHUB_ACTION_PATH/terraform-plan.js" check
     - name: Set up Terraform
-      if: inputs.command == 'plan'
       uses: hashicorp/setup-terraform@v4.0.1
       with:
         terraform_version: ${{ inputs.terraform-version }}
@@ -60,24 +58,19 @@ runs:
         workload_identity_provider: ${{ inputs.workload-identity-provider }}
     - name: Read the secrets
       id: secrets
-      if: inputs.gcp-project != '' && steps.inputs.outputs.secrets != ''
+      if: steps.inputs.outputs.secrets != ''
       uses: google-github-actions/get-secretmanager-secrets@v3.0.0
       with:
         secrets: ${{ steps.inputs.outputs.secrets }}
-    - name: Terraform ${{ inputs.command }}
+    - name: Terraform plan
       id: terraform
       shell: bash
       env:
         TF_IN_AUTOMATION: "true"
         CHECKPOINT_DISABLE: "1"
-        COMMAND: ${{ inputs.command }}
         TF_ROOT: ${{ inputs.working-directory }}
         TF_BACKEND_CONFIG: ${{ inputs.backend-config }}
-        TF_LOCK: ${{ inputs.lock }}
         TF_SECRETS: ${{ inputs.secrets }}
         TF_SECRET_VALUES: ${{ toJSON(steps.secrets.outputs) }}
-      run: node "$GITHUB_ACTION_PATH/terraform.js" "$COMMAND"
-    - name: Remove the Google credentials
-      if: always() && inputs.gcp-project != ''
-      shell: bash
-      run: rm -f "${GOOGLE_APPLICATION_CREDENTIALS:-}"
+        TF_LOCK: ${{ inputs.lock }}
+      run: node "$GITHUB_ACTION_PATH/terraform-plan.js" plan

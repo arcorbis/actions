@@ -36,8 +36,12 @@
       "component": "semgrep",
       "initial-version": "1.0.0"
     },
-    "terraform": {
-      "component": "terraform",
+    "terraform-plan": {
+      "component": "terraform-plan",
+      "initial-version": "1.0.0"
+    },
+    "terraform-apply": {
+      "component": "terraform-apply",
       "initial-version": "1.0.0"
     }
   }

@@ -1,7 +1,7 @@
 'use strict';
 
-const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -60,14 +60,28 @@ function terraformEnv(requests, values) {
   return environment;
 }
 
-let terraformEnvironment = process.env;
+// Checks the inputs and lists the secrets to read, in the input form of get-secretmanager-secrets.
+function check() {
+  if (!process.env.TERRAFORM_VERSION) throw new Failure('terraform-version is required.');
+  if (process.env.GCP_PROJECT && !process.env.WORKLOAD_IDENTITY_PROVIDER) {
+    throw new Failure('gcp-project needs workload-identity-provider.');
+  }
+  rootOf();
+  const list = [...secretOutputs(secretRequests(process.env.TF_SECRETS))]
+    .map(([secret, name]) => `${name}:${secret}/versions/latest`);
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, `secrets<<SECRETS\n${list.join('\n')}\nSECRETS\n`);
+}
 
-function run(args, logFile) {
-  const result = spawnSync('terraform', args, {
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024 * 1024,
-    env: terraformEnvironment,
-  });
+function rootOf() {
+  const root = process.env.TF_ROOT || '';
+  if (root === '' || !fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Failure(`${root || 'working-directory'} is not a directory.`);
+  }
+  return root;
+}
+
+function run(args, environment, logFile) {
+  const result = spawnSync('terraform', args, { encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024, env: environment });
   if (result.error) throw new Failure('Could not run terraform.');
   if (logFile) fs.writeFileSync(logFile, `${result.stdout}${result.stderr}`, { mode: 0o600 });
   return result;
@@ -77,12 +91,8 @@ function output(name, value) {
   fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
 }
 
-// One directory per root under RUNNER_TEMP holds the saved plan between the plan and apply steps.
-function workDir(root) {
-  const name = createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 16);
-  const directory = path.join(process.env.RUNNER_TEMP, `terraform-${name}`);
-  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  return directory;
+function secretEnv() {
+  return terraformEnv(secretRequests(process.env.TF_SECRETS), JSON.parse(process.env.TF_SECRET_VALUES || '{}'));
 }
 
 function changesOf(planJson) {
@@ -114,28 +124,36 @@ function summary(root, changes, print) {
   return `${text}\nFingerprint: \`${print}\`\n`;
 }
 
-function plan(root, directory) {
-  const planFile = path.join(directory, 'root.tfplan');
-  const planJson = path.join(directory, 'plan.json');
-  const initArgs = [`-chdir=${root}`, 'init', '-input=false', '-lockfile=readonly'];
+function init(root, directory, environment) {
+  const args = [`-chdir=${root}`, 'init', '-input=false', '-lockfile=readonly'];
   const backend = process.env.TF_BACKEND_CONFIG || '';
   if (backend.trim() !== '') {
     const file = path.join(directory, 'backend.tfbackend');
     fs.writeFileSync(file, `${backend}\n`, { mode: 0o600 });
-    initArgs.push(`-backend-config=${file}`);
+    args.push(`-backend-config=${file}`);
   }
-  if (run(initArgs, path.join(directory, 'init.log')).status !== 0) {
+  if (run(args, environment, path.join(directory, 'init.log')).status !== 0) {
     throw new Failure('Terraform init failed. Check the backend configuration and the credentials.');
   }
-  const lock = process.env.TF_LOCK === 'false' ? '-lock=false' : '-lock-timeout=5m';
+}
+
+// Initialises the root and plans it to a saved plan in a new directory under RUNNER_TEMP.
+function planRoot(lock) {
+  const environment = secretEnv();
+  const root = rootOf();
+  const directory = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'terraform-'));
+  init(root, directory, environment);
+  const planFile = path.join(directory, 'root.tfplan');
+  const planJson = path.join(directory, 'plan.json');
   const planned = run(
     [`-chdir=${root}`, 'plan', '-input=false', '-no-color', '-detailed-exitcode', lock, `-out=${planFile}`],
+    environment,
     path.join(directory, 'plan.log'),
   );
   if (planned.status !== 0 && planned.status !== 2) {
     throw new Failure('Terraform plan failed. Reproduce it in a trusted session to read the diagnostics.');
   }
-  const shown = run([`-chdir=${root}`, 'show', '-json', planFile]);
+  const shown = run([`-chdir=${root}`, 'show', '-json', planFile], environment);
   if (shown.status !== 0) throw new Failure('Terraform show failed.');
   fs.writeFileSync(planJson, shown.stdout, { mode: 0o600 });
   const changes = changesOf(JSON.parse(shown.stdout));
@@ -144,43 +162,20 @@ function plan(root, directory) {
   output('changes', String(changes.length > 0));
   output('fingerprint', print);
   output('plan-json', planJson);
+  return { root, directory, environment, planFile, changes, print };
 }
 
-function apply(root, directory) {
-  const planFile = path.join(directory, 'root.tfplan');
-  if (!fs.existsSync(planFile)) throw new Failure(`No saved plan of ${root}: run plan first in the same job.`);
-  const applied = run([`-chdir=${root}`, 'apply', '-input=false', '-no-color', '-lock-timeout=5m', planFile]);
-  process.stdout.write(applied.stdout);
-  if (applied.status !== 0) throw new Failure('Terraform apply failed. Review the current state before a new run.');
-  fs.rmSync(directory, { recursive: true, force: true });
+function plan() {
+  planRoot(process.env.TF_LOCK === 'false' ? '-lock=false' : '-lock-timeout=5m');
 }
 
-function checkInputs() {
-  const command = process.env.COMMAND;
-  if (command !== 'plan' && command !== 'apply') throw new Failure(`command must be plan or apply, not ${command}.`);
-  if (command === 'plan' && !process.env.TERRAFORM_VERSION) throw new Failure('plan needs terraform-version.');
-  const list = [...secretOutputs(secretRequests(process.env.TF_SECRETS))]
-    .map(([secret, name]) => `${name}:${secret}/versions/latest`);
-  fs.appendFileSync(process.env.GITHUB_OUTPUT, `secrets<<SECRETS\n${list.join('\n')}\nSECRETS\n`);
-}
-
-function main(command) {
-  if (command === 'inputs') {
-    checkInputs();
-    return;
-  }
-  terraformEnvironment = terraformEnv(secretRequests(process.env.TF_SECRETS), JSON.parse(process.env.TF_SECRET_VALUES || '{}'));
-  const root = process.env.TF_ROOT || '';
-  if (root === '' || !fs.existsSync(root)) throw new Failure(`${root || 'working-directory'} is not a directory.`);
-  const directory = workDir(root);
-  if (command === 'plan') plan(root, directory);
-  else if (command === 'apply') apply(root, directory);
-  else throw new Failure('The command is plan or apply.');
-}
+const COMMANDS = { check, plan };
 
 if (require.main === module) {
   try {
-    main(process.argv[2]);
+    const step = COMMANDS[process.argv[2]];
+    if (!step) throw new Failure(`${process.argv[2]} is not a command of this script.`);
+    step();
   } catch (error) {
     const message = error instanceof Failure ? error.message : 'The Terraform step failed unexpectedly.';
     process.stderr.write(`::error::${message}\n`);
