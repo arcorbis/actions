@@ -16,6 +16,7 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `delete-merged-branch` | Deletes the head branch of a merged pull request, unless a kept branch, a release branch or an open pull request needs it. |
 | `scan-for-secrets` | Runs gitleaks over the checked-out history. |
 | `semgrep` | Runs `semgrep ci` over the checked-out repository, or `semgrep scan` with public rules when it has no token. |
+| `terraform` | Plans one Terraform root to a saved plan, with a summary and a fingerprint, and applies that plan in the same job. Authenticates to Google through workload identity federation and passes Secret Manager secrets to Terraform as environment variables. Tokens and checks stay in the calling workflow. |
 
 ## How the actions fit together
 

@@ -35,6 +35,10 @@
     "semgrep": {
       "component": "semgrep",
       "initial-version": "1.0.0"
+    },
+    "terraform": {
+      "component": "terraform",
+      "initial-version": "1.0.0"
     }
   }
 }
