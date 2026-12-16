@@ -1,0 +1,39 @@
+name: Semgrep
+description: Runs semgrep ci with a token read from Bitwarden Secrets Manager, or semgrep scan with the public rules of p/default without one.
+inputs:
+  bws-access-token:
+    description: Access token of the Bitwarden machine account that reads the Semgrep token. Empty runs the public-rules scan.
+    required: false
+    default: ''
+  app-token-id:
+    description: Bitwarden secret ID of the Semgrep App token. Empty runs the public-rules scan.
+    required: false
+    default: ''
+  bws-cloud-region:
+    description: Bitwarden cloud region, us or eu.
+    default: us
+runs:
+  using: composite
+  steps:
+    - name: Read the Semgrep token
+      if: inputs.bws-access-token != '' && inputs.app-token-id != ''
+      uses: bitwarden/sm-action@v3.0.1
+      with:
+        access_token: ${{ inputs.bws-access-token }}
+        cloud_region: ${{ inputs.bws-cloud-region }}
+        secrets: |
+          ${{ inputs.app-token-id }} > SEMGREP_APP_TOKEN
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: false
+    - name: Run Semgrep
+      shell: bash
+      run: |
+        if [ -n "${SEMGREP_APP_TOKEN:-}" ]; then
+          uvx semgrep==1.189.0 ci
+        else
+          unset SEMGREP_APP_TOKEN
+          echo "::warning title=Semgrep::No Semgrep token. The scan uses the public rules of p/default and reports to no Semgrep organization."
+          uvx semgrep==1.189.0 scan --config p/default --metrics off --error
+        fi
