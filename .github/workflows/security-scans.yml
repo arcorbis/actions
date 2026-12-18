@@ -43,5 +43,9 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
       - name: Run Semgrep
-        uses: arcorbis/actions/semgrep@semgrep-v1.1.0
+        run: uvx semgrep==1.189.0 scan --config p/default --metrics off --error
