@@ -58,9 +58,9 @@ runs:
         SEMGREP_APP_TOKEN: ${{ steps.token.outputs.app_token }}
       run: |
         if [ -n "$SEMGREP_APP_TOKEN" ]; then
-          uvx semgrep==1.189.0 ci
+          uvx semgrep==1.189.0 ci --jobs 1
         else
           unset SEMGREP_APP_TOKEN
           echo "::warning title=Semgrep::No Semgrep token. The scan uses the public rules of p/default and reports to no Semgrep organization."
-          uvx semgrep==1.189.0 scan --config p/default --metrics off --error
+          uvx semgrep==1.189.0 scan --jobs 1 --config p/default --metrics off --error
         fi
