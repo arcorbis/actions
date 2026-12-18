@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/arcorbis/actions/compare/semgrep-v1.1.0...semgrep-v1.2.0) (2026-12-18)
+
+
+### Features
+
+* **ci:** share release pull request automation and scans ([#73](https://github.com/arcorbis/actions/issues/73)) ([60bf02c](https://github.com/arcorbis/actions/commit/60bf02cb6d27ae3cced7910caaf55991e6e5ca7e))
+
 ## [1.1.0](https://github.com/arcorbis/actions/compare/semgrep-v1.0.0...semgrep-v1.1.0) (2026-12-18)
 
 
