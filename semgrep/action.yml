@@ -59,7 +59,7 @@ runs:
         SEMGREP_CLI: ${{ github.action_path }}/cli.sh
       run: |
         if [ -n "$SEMGREP_APP_TOKEN" ]; then
-          bash "$SEMGREP_CLI" ci --jobs 1
+          bash "$SEMGREP_CLI" ci --jobs 1 --no-suppress-errors
         else
           unset SEMGREP_APP_TOKEN
           echo "::warning title=Semgrep::No Semgrep token. The scan uses the public rules of p/default and reports to no Semgrep organization."
