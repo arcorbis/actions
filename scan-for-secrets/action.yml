@@ -1,5 +1,5 @@
 name: Scan for secrets
-description: Reads the gitleaks licence from Google Secret Manager through GitHub OIDC, runs gitleaks over the checked-out history, then removes what it left on the runner.
+description: Reads the gitleaks licence from the JSON scan secret of Google Secret Manager through GitHub OIDC, runs gitleaks over the checked-out history, then removes what it left on the runner.
 inputs:
   github-token:
     description: Token that gitleaks reads the pull request with.
@@ -10,9 +10,12 @@ inputs:
   project-id:
     description: Google Cloud project that holds the licence secret.
     required: true
-  license-secret:
-    description: Secret Manager secret that holds the gitleaks licence key.
-    default: ci-gitleaks-license
+  scan-secret:
+    description: Secret Manager secret that holds the scan keys as one JSON object.
+    default: ci-scan
+  license-key:
+    description: Key of that JSON object that holds the gitleaks licence.
+    default: gitleaks_license
 runs:
   using: composite
   steps:
@@ -21,17 +24,31 @@ runs:
       with:
         project_id: ${{ inputs.project-id }}
         workload_identity_provider: ${{ inputs.workload-identity-provider }}
-    - name: Read the licence
-      id: license
+    - name: Read the scan keys
+      id: secret
       uses: google-github-actions/get-secretmanager-secrets@v3.0.0
       with:
         secrets: |
-          gitleaks_license:${{ inputs.project-id }}/${{ inputs.license-secret }}
+          scan:${{ inputs.project-id }}/${{ inputs.scan-secret }}
     - name: Remove the Google credential file
       shell: bash
       run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+    - name: Take the licence
+      id: license
+      shell: bash
+      env:
+        SCAN: ${{ steps.secret.outputs.scan }}
+        KEY: ${{ inputs.license-key }}
+      run: |
+        license=$(printf '%s' "$SCAN" | jq -r --arg key "$KEY" '.[$key] // empty')
+        if [ -z "$license" ]; then
+          echo "::error title=Scan for secrets::The scan secret has no ${KEY} key."
+          exit 1
+        fi
+        echo "::add-mask::${license}"
+        echo "gitleaks_license=${license}" >>"$GITHUB_OUTPUT"
     - name: Run gitleaks
-      uses: gitleaks/gitleaks-action@v3
+      uses: gitleaks/gitleaks-action@v3.0.0
       env:
         GITLEAKS_LICENSE: ${{ steps.license.outputs.gitleaks_license }}
         GITHUB_TOKEN: ${{ inputs.github-token }}

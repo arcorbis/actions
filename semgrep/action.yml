@@ -9,9 +9,12 @@ inputs:
     description: Google Cloud project that holds the token secret.
     required: false
     default: ''
-  app-token-secret:
-    description: Secret Manager secret that holds the Semgrep App token.
-    default: ci-semgrep-app-token
+  scan-secret:
+    description: Secret Manager secret that holds the scan keys as one JSON object.
+    default: ci-scan
+  app-token-key:
+    description: Key of that JSON object that holds the Semgrep App token. A missing key runs the public-rules scan.
+    default: semgrep_app_token
 runs:
   using: composite
   steps:
@@ -21,17 +24,30 @@ runs:
       with:
         project_id: ${{ inputs.project-id }}
         workload_identity_provider: ${{ inputs.workload-identity-provider }}
-    - name: Read the Semgrep token
-      id: token
+    - name: Read the scan keys
+      id: secret
       if: inputs.workload-identity-provider != ''
       uses: google-github-actions/get-secretmanager-secrets@v3.0.0
       with:
         secrets: |
-          app_token:${{ inputs.project-id }}/${{ inputs.app-token-secret }}
+          scan:${{ inputs.project-id }}/${{ inputs.scan-secret }}
     - name: Remove the Google credential file
       if: inputs.workload-identity-provider != ''
       shell: bash
       run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+    - name: Take the Semgrep token
+      id: token
+      if: inputs.workload-identity-provider != ''
+      shell: bash
+      env:
+        SCAN: ${{ steps.secret.outputs.scan }}
+        KEY: ${{ inputs.app-token-key }}
+      run: |
+        token=$(printf '%s' "$SCAN" | jq -r --arg key "$KEY" '.[$key] // empty')
+        if [ -n "$token" ]; then
+          echo "::add-mask::${token}"
+          echo "app_token=${token}" >>"$GITHUB_OUTPUT"
+        fi
     - name: Set up uv
       uses: astral-sh/setup-uv@v10.4.2
       with:
