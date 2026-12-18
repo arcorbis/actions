@@ -1,4 +1,19 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>arcorbis/renovate-config"]
+  "extends": [
+    "github>arcorbis/renovate-config"
+  ],
+  "customManagers": [
+    {
+      "description": "Keep the shared Semgrep CLI current.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^semgrep\\/cli\\.sh$/"
+      ],
+      "matchStrings": [
+        "uvx (?<depName>semgrep)==(?<currentValue>[0-9][0-9.]*)"
+      ],
+      "datasourceTemplate": "pypi"
+    }
+  ]
 }
