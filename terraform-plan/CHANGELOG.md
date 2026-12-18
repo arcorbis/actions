@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/arcorbis/actions/compare/terraform-plan-v1.0.1...terraform-plan-v1.1.0) (2026-12-18)
+
+
+### Features
+
+* **terraform-plan:** print the native plan and apply logs ([#70](https://github.com/arcorbis/actions/issues/70)) ([54275da](https://github.com/arcorbis/actions/commit/54275da9f8b0c7ecd5ef3b14551b71deafcc9778))
+
 ## [1.0.1](https://github.com/arcorbis/actions/compare/terraform-plan-v1.0.0...terraform-plan-v1.0.1) (2026-12-16)
 
 
