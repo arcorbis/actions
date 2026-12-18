@@ -16,8 +16,8 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `delete-merged-branch` | Deletes the head branch of a merged pull request, unless a kept branch, a release branch or an open pull request needs it. |
 | `scan-for-secrets` | Runs gitleaks over the checked-out history. |
 | `semgrep` | Runs `semgrep ci` over the checked-out repository, or `semgrep scan` with public rules when it has no token. |
-| `terraform-plan` | Installs Terraform, authenticates to Google through workload identity federation, passes Secret Manager secrets to Terraform as environment variables, and plans one root with a summary and a fingerprint. |
-| `terraform-apply` | Runs the steps of `terraform-plan`, then applies the plan when its fingerprint is the fingerprint of the reviewed plan. Tokens and checks stay in the calling workflow. |
+| `terraform-plan` | Installs Terraform, authenticates to Google through workload identity federation, passes Secret Manager secrets to Terraform as environment variables, and plans one root with a summary and a fingerprint. The native plan output is printed in a collapsed group of the job log. |
+| `terraform-apply` | Runs the steps of `terraform-plan`, then applies the plan when its fingerprint is the fingerprint of the reviewed plan. The native plan and apply outputs are printed in collapsed groups of the job log. Tokens and checks stay in the calling workflow. |
 
 ## How the actions fit together
 
@@ -160,7 +160,7 @@ jobs:
       - uses: arcorbis/actions/delete-merged-branch@delete-merged-branch-vX.Y.Z
 ```
 
-`scan-for-secrets` and `semgrep` read their keys from Bitwarden Secrets Manager. A project `ci-tools` holds `GITLEAKS_LICENSE` and `SEMGREP_APP_TOKEN`, and a machine account reads that project only. An organization secret does not reach a private repository on GitHub Free, so each private repository holds the machine account's access token in the secret `BWS_CI_TOKEN`, and the Bitwarden secret IDs in the variables `CI_BWS_GITLEAKS_LICENSE_ID` and `CI_BWS_SEMGREP_APP_TOKEN_ID`. `scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`. `semgrep` runs `semgrep ci` over the checked-out repository. Without a token or a secret ID, it runs `semgrep scan` with the public rules of `p/default`, reports to no Semgrep organization and fails on a finding; `semgrep ci` without a token scans nothing and succeeds.
+`scan-for-secrets` and `semgrep` read their keys from Google Secret Manager through GitHub OIDC, with no stored credential. The secret `ci-scan` holds the keys as one JSON object, `gitleaks_license` and `semgrep_app_token`; inputs override the secret and the keys. A missing `gitleaks_license` fails the scan; a missing `semgrep_app_token` runs the public-rules scan. Each key is masked before it is used. Each private repository holds the Workload Identity provider in the variable `CI_WIF_PROVIDER` and the project in `CI_GCP_PROJECT`, and the calling job grants `id-token: write`. Each action removes the Google credential file before it scans. `scan-for-secrets` runs gitleaks over the history that the caller checked out with `fetch-depth: 0`. `semgrep` runs `semgrep ci` over the checked-out repository. Without a provider, it runs `semgrep scan` with the public rules of `p/default`, reports to no Semgrep organization and fails on a finding; `semgrep ci` without a token scans nothing and succeeds.
 
 ```yaml
 name: Security
@@ -177,6 +177,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
       pull-requests: read
     steps:
       - uses: actions/checkout@v7.0.1
@@ -185,13 +186,14 @@ jobs:
           persist-credentials: false
       - uses: arcorbis/actions/scan-for-secrets@scan-for-secrets-vX.Y.Z
         with:
-          bws-access-token: ${{ secrets.BWS_CI_TOKEN }}
-          gitleaks-license-id: ${{ vars.CI_BWS_GITLEAKS_LICENSE_ID }}
+          workload-identity-provider: ${{ vars.CI_WIF_PROVIDER }}
+          project-id: ${{ vars.CI_GCP_PROJECT }}
   semgrep:
     name: semgrep
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -199,8 +201,8 @@ jobs:
           persist-credentials: false
       - uses: arcorbis/actions/semgrep@semgrep-vX.Y.Z
         with:
-          bws-access-token: ${{ secrets.BWS_CI_TOKEN }}
-          app-token-id: ${{ vars.CI_BWS_SEMGREP_APP_TOKEN_ID }}
+          workload-identity-provider: ${{ vars.CI_WIF_PROVIDER }}
+          project-id: ${{ vars.CI_GCP_PROJECT }}
 ```
 
 The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.
