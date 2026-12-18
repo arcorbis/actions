@@ -1,0 +1,23 @@
+name: Scan with Semgrep public rules
+description: Runs Semgrep with public rules and no credentials.
+inputs:
+  exclude-rule:
+    description: Optional rule to exclude from the scan.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: false
+    - name: Run Semgrep
+      shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/../cli.sh
+        EXCLUDE_RULE: ${{ inputs.exclude-rule }}
+      run: |
+        args=(scan --jobs 1 --config p/default --metrics off --error)
+        if [ -n "$EXCLUDE_RULE" ]; then args+=(--exclude-rule "$EXCLUDE_RULE"); fi
+        bash "$SCRIPT" "${args[@]}"

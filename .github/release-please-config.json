@@ -47,6 +47,10 @@
     "open-release-pr": {
       "component": "open-release-pr",
       "initial-version": "1.0.0"
+    },
+    "public-gitleaks": {
+      "component": "public-gitleaks",
+      "initial-version": "1.0.0"
     }
   }
 }
