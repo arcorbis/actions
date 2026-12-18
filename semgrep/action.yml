@@ -56,11 +56,12 @@ runs:
       shell: bash
       env:
         SEMGREP_APP_TOKEN: ${{ steps.token.outputs.app_token }}
+        SEMGREP_CLI: ${{ github.action_path }}/cli.sh
       run: |
         if [ -n "$SEMGREP_APP_TOKEN" ]; then
-          uvx semgrep==1.189.0 ci
+          bash "$SEMGREP_CLI" ci --jobs 1 --no-suppress-errors
         else
           unset SEMGREP_APP_TOKEN
           echo "::warning title=Semgrep::No Semgrep token. The scan uses the public rules of p/default and reports to no Semgrep organization."
-          uvx semgrep==1.189.0 scan --config p/default --metrics off --error
+          bash "$SEMGREP_CLI" scan --jobs 1 --config p/default --metrics off --error
         fi
