@@ -43,6 +43,10 @@
     "terraform-apply": {
       "component": "terraform-apply",
       "initial-version": "1.0.0"
+    },
+    "open-release-pr": {
+      "component": "open-release-pr",
+      "initial-version": "1.0.0"
     }
   }
 }
