@@ -25,9 +25,10 @@ runs:
         REPOSITORY: ${{ github.repository }}
       run: |
         set -euo pipefail
-        existing=$(gh pr list --repo "$REPOSITORY" --base main --head develop --state open --json number --jq 'length')
+        owner=${REPOSITORY%%/*}
+        existing=$(gh api "repos/$REPOSITORY/pulls?state=open&base=main&head=$owner:develop&per_page=1" --jq length)
         if [ "$existing" != 0 ]; then exit 0; fi
-        ahead=$(gh api "repos/$REPOSITORY/compare/main...develop" --jq .ahead_by)
+        ahead=$(gh api "repos/$REPOSITORY/compare/main...develop?per_page=1" --jq .ahead_by)
         if [ "$ahead" = 0 ]; then exit 0; fi
         gh pr create --repo "$REPOSITORY" --base main --head develop \
           --title 'chore: release develop to main' \
