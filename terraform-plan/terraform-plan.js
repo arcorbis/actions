@@ -1,7 +1,7 @@
 'use strict';
 
 const { spawnSync } = require('node:child_process');
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -87,6 +87,16 @@ function run(args, environment, logFile) {
   return result;
 }
 
+// Prints the native output of a Terraform command in a collapsed group of the job log.
+// Terraform redacts sensitive values, and the runner masks the values of secrets.
+// stop-commands keeps a line of the output from acting as a workflow command.
+function printLog(title, result) {
+  const token = randomUUID();
+  process.stdout.write(`::group::${title}\n::stop-commands::${token}\n`);
+  process.stdout.write(`${result.stdout || ''}${result.stderr || ''}\n`);
+  process.stdout.write(`::${token}::\n::endgroup::\n`);
+}
+
 // Prints the first line of each Terraform error as a workflow error. Values of secrets are already masked.
 function reportErrors(result) {
   const seen = new Set();
@@ -164,6 +174,7 @@ function planRoot(lock) {
     environment,
     path.join(directory, 'plan.log'),
   );
+  printLog('terraform plan', planned);
   if (planned.status !== 0 && planned.status !== 2) {
     reportErrors(planned);
     throw new Failure('Terraform plan failed. Its errors are above.');
