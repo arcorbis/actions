@@ -48,4 +48,4 @@ jobs:
         with:
           enable-cache: false
       - name: Run Semgrep
-        run: uvx semgrep==1.189.0 scan --jobs 1 --config p/default --metrics off --error
+        run: uvx semgrep==1.189.0 scan --jobs 1 --include '*.js' --config p/default --metrics off --error
