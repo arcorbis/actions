@@ -14,6 +14,12 @@ Overrides of this repository. Every other value is the default of the `arcorbis-
 |---|---|
 | Kind | `config` |
 
+## Issue forms
+
+| Key | Value |
+|---|---|
+| Forms directory | `.github/ISSUE_TEMPLATE/` of `arcorbis/.github` |
+
 ## Agents
 
 | Key | Value |
