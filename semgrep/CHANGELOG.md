@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/arcorbis/actions/compare/semgrep-v1.2.0...semgrep-v1.2.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **semgrep:** let semgrep fetch the base of a pull request ([#90](https://github.com/arcorbis/actions/issues/90)) ([9fd6413](https://github.com/arcorbis/actions/commit/9fd6413189541658c46be397457d36cd858126cf))
+
 ## [1.2.0](https://github.com/arcorbis/actions/compare/semgrep-v1.1.0...semgrep-v1.2.0) (2026-12-18)
 
 
