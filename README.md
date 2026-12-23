@@ -18,6 +18,8 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `semgrep` | Runs `semgrep ci` over the checked-out repository, or `semgrep scan` with public rules when it has no token. |
 | `terraform-plan` | Installs Terraform, authenticates to Google through workload identity federation, passes Secret Manager secrets to Terraform as environment variables, and plans one root with a summary and a fingerprint. The native plan output is printed in a collapsed group of the job log. |
 | `terraform-apply` | Runs the steps of `terraform-plan`, then applies the plan when its fingerprint is the fingerprint of the reviewed plan. The native plan and apply outputs are printed in collapsed groups of the job log. Tokens and checks stay in the calling workflow. |
+| `detect-changes` | First job of a master flow: gives the mode of the run and the units that the change concerns. |
+| `job-results` | Last job of a master flow: fails when a required job did not succeed, or when any job failed or was cancelled. |
 
 ## How the actions fit together
 
@@ -217,3 +219,44 @@ jobs:
 ```
 
 The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.
+
+`detect-changes` and `job-results` are the first and the last job of a master flow: one workflow for the pull requests, the pushes and the manual runs of a repository. `.github/units.json` lists the units of the repository by kind. A unit has a `name`, and a `dir` or a list of `paths`; a path that ends with `/` covers a directory. Any other key is returned as it is.
+
+```json
+{ "terraform": [{ "name": "workplace", "dir": "workplace" }] }
+```
+
+A pull request is compared with its base and a push with its previous commit. A manual run, a new branch, or a change to the units file or to the calling workflow selects every unit. `changed` is `true` only when the files of the unit changed. The caller checks out with `fetch-depth: 0`.
+
+```yaml
+jobs:
+  detect:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.detect.outputs.mode }}
+      units: ${{ steps.detect.outputs.units }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        uses: arcorbis/actions/detect-changes@detect-changes-vX.Y.Z
+  terraform:
+    name: Check Terraform
+    needs: detect
+    if: fromJSON(needs.detect.outputs.units).terraform[0] != null
+    strategy:
+      matrix:
+        unit: ${{ fromJSON(needs.detect.outputs.units).terraform }}
+  result:
+    name: Result
+    if: always()
+    needs: [detect, terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: arcorbis/actions/job-results@job-results-vX.Y.Z
+        with:
+          needs: ${{ toJSON(needs) }}
+```

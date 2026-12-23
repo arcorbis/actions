@@ -1,0 +1,22 @@
+name: Detect changes
+description: Decides what a run does. Gives its mode and, for each kind of the units file, the units that the change concerns.
+inputs:
+  units:
+    description: Path of the units file, a JSON object of lists of units by kind.
+    default: .github/units.json
+outputs:
+  mode:
+    description: check on a pull request, main on a push, manual on any other event.
+    value: ${{ steps.detect.outputs.mode }}
+  units:
+    description: JSON object that gives each kind its selected units, each with the boolean changed.
+    value: ${{ steps.detect.outputs.units }}
+runs:
+  using: composite
+  steps:
+    - name: Detect the changes
+      id: detect
+      shell: bash
+      env:
+        UNITS_FILE: ${{ inputs.units }}
+      run: node "$GITHUB_ACTION_PATH/detect-changes.js"

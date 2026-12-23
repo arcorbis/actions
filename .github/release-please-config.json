@@ -51,6 +51,14 @@
     "public-gitleaks": {
       "component": "public-gitleaks",
       "initial-version": "1.0.0"
+    },
+    "detect-changes": {
+      "component": "detect-changes",
+      "initial-version": "1.0.0"
+    },
+    "job-results": {
+      "component": "job-results",
+      "initial-version": "1.0.0"
     }
   }
 }
