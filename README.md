@@ -202,8 +202,8 @@ jobs:
         with:
           workload-identity-provider: ${{ vars.CI_WIF_PROVIDER }}
           project-id: ${{ vars.CI_GCP_PROJECT }}
-  semgrep:
-    name: semgrep
+  vulnerabilities:
+    name: Scan for vulnerabilities
     runs-on: ubuntu-latest
     permissions:
       contents: read
