@@ -12,7 +12,7 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `merge-back` | Merges the released branch back into the development branch and pushes it with the App token. |
 | `add-to-project` | Adds the issue of the event to an organization project, with a GitHub App token. A project's built-in auto-add serves one repository only. |
 | `closing-issues` | Fails a pull request into the default branch when its body does not name every issue closed by the pull requests merged into its head branch. |
-| `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. |
+| `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. Its milestone and epic move to In progress when they have not started, if they live in the repository of the issue. |
 | `delete-merged-branch` | Deletes the head branch of a merged pull request, unless a kept branch, a release branch or an open pull request needs it. |
 | `scan-for-secrets` | Runs gitleaks over the checked-out history. |
 | `semgrep` | Runs `semgrep ci` over the checked-out repository, or `semgrep scan` with public rules when it has no token. |
@@ -41,7 +41,7 @@ flowchart LR
   end
 
   addToProject --> board[("Organization project")]
-  moveToReview -- "Status In review" --> board
+  moveToReview -- "Status In review,<br/>parents In progress" --> board
   release --> app[("GitHub App token")]
   mergeRelease --> app
   mergeBack --> app

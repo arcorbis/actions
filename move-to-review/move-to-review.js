@@ -27,6 +27,14 @@ const ITEMS = `query($owner: String!, $name: String!, $number: Int!, $field: Str
   }
 }`;
 
+// The token reads the repositories of the closing issues only. A separate query keeps a parent that it cannot read
+// from failing the move of the issue.
+const PARENT = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) { parent { number repository { nameWithOwner } } }
+  }
+}`;
+
 const SET_STATUS = `mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
   updateProjectV2ItemFieldValue(input: { projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option } }) {
     projectV2Item { id }
@@ -35,10 +43,20 @@ const SET_STATUS = `mutation($project: ID!, $item: ID!, $field: ID!, $option: St
 
 const cell = (text) => String(text).replace(/\|/g, '\\|');
 
-async function projectItems(github, reference, field) {
+function coordinates(reference) {
   const [slug, number] = reference.split('#');
   const [owner, name] = slug.split('/');
-  const data = await github.graphql(ITEMS, { owner, name, number: Number(number), field });
+  return { owner, name, number: Number(number) };
+}
+
+async function parentOf(github, reference) {
+  const data = await github.graphql(PARENT, coordinates(reference));
+  const parent = data.repository?.issue?.parent;
+  return parent ? `${parent.repository.nameWithOwner}#${parent.number}` : null;
+}
+
+async function projectItems(github, reference, field) {
+  const data = await github.graphql(ITEMS, { ...coordinates(reference), field });
   const issue = data.repository?.issue;
   if (!issue) throw new Error(`Issue ${reference} was not found.`);
   return issue;
@@ -54,6 +72,29 @@ async function moveItem(github, item, fieldName, optionName) {
     project: item.project.id, item: item.id, field: item.project.field.id, option: option.id,
   });
   return [before, `moved to ${optionName}`];
+}
+
+const NOT_STARTED = ['none', 'Backlog', 'Todo'];
+
+// A milestone and its epic start with their first step. A parent that is further along, or blocked, keeps its status.
+async function startParents(github, child, fieldName, optionName, seen) {
+  const rows = [];
+  let reference = await parentOf(github, child);
+  while (reference && !seen.has(reference)) {
+    seen.add(reference);
+    const issue = await projectItems(github, reference, fieldName);
+    if (issue.state === 'OPEN') {
+      for (const item of issue.projectItems.nodes) {
+        const before = item.status?.name ?? 'none';
+        const result = NOT_STARTED.includes(before)
+          ? (await moveItem(github, item, fieldName, optionName))[1]
+          : 'unchanged';
+        rows.push([cell(reference), cell(item.project.title), cell(before), cell(result)]);
+      }
+    }
+    reference = await parentOf(github, reference);
+  }
+  return rows;
 }
 
 function pullRequest(context) {
@@ -82,6 +123,8 @@ async function repositories({ context, core }) {
 async function run({ github, context, core }) {
   const fieldName = process.env.STATUS_FIELD;
   const optionName = process.env.STATUS_OPTION;
+  const parentOptionName = process.env.PARENT_STATUS_OPTION;
+  const seen = new Set();
   const references = ownReferences(context);
   core.summary.addHeading('Closing issues moved to review', 2);
 
@@ -102,13 +145,15 @@ async function run({ github, context, core }) {
       rows.push([cell(reference), '', '', 'closed, unchanged']);
       continue;
     }
-    if (!issue.projectItems.nodes.length) {
-      rows.push([cell(reference), '', '', 'in no project']);
-      continue;
-    }
+    if (!issue.projectItems.nodes.length) rows.push([cell(reference), '', '', 'in no project']);
     for (const item of issue.projectItems.nodes) {
       const [before, result] = await moveItem(github, item, fieldName, optionName);
       rows.push([cell(reference), cell(item.project.title), cell(before), cell(result)]);
+    }
+    try {
+      rows.push(...await startParents(github, reference, fieldName, parentOptionName, seen));
+    } catch (error) {
+      core.warning(`Parents of ${reference}: ${error.message}`);
     }
   }
   await core.summary.addTable(rows).write();
