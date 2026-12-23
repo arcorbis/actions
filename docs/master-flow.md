@@ -8,7 +8,7 @@ flowchart LR
   push(["Push to main"]) --> detect
   manual(["Manual run"]) --> detect
   detect["Detect changes"] -- "units" --> check["Check …"]
-  detect --> scan["Scan for secrets<br/>semgrep/ci"]
+  detect --> scan["Scan for secrets<br/>Scan for vulnerabilities"]
   check -- "pull request" --> plan["Plan …"]
   check -- "main" --> deploy["Deploy …"]
   check --> result["Result"]
@@ -30,7 +30,7 @@ flowchart LR
 | `Check …` | its units changed | format, lint, types, tests. No credential |
 | `Plan …` | pull request, its units changed | plans with a read-only credential |
 | `Deploy …` | `main`, its units changed, after its checks | plans, then applies that plan |
-| `Scan for secrets`, `semgrep/ci` | always | the scans of the organization |
+| `Scan for secrets`, `Scan for vulnerabilities` | always | the scans of the organization |
 | `Result` | always | `job-results`: fails when `Detect changes` did not succeed, or when any job failed or was cancelled |
 
 A job is named after what it does: a verb, then its object, with the unit in parentheses, such as `Check Terraform (workplace)`. A public repository whose ruleset requires `ci` keeps that name for the last job.
