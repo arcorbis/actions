@@ -79,6 +79,15 @@ A named-check merge submits the checked head SHA to GitHub. GitHub applies the b
 
 `release` exports `released-components`, a JSON object keyed by Release Please component path. Each value contains `tag_name` and `sha` for the release. The root path is `.`. An empty object means that Release Please created no releases in that run. `release-created`, `tag-name` and `pull-request-number` remain available.
 
+The actions that take `client-id` and `private-key` accept two ways to sign in as the GitHub App:
+
+| Way | The caller gives | The App needs |
+|---|---|---|
+| Private key | `client-id` and `private-key` | nothing more |
+| Workload federation | `client-id` only, and `id-token: write` in the permissions of the job | to be private to the organization, with one federation policy for the calling workflow file, its branch and its events |
+
+A policy matches the workflow that started the run, never this repository. A `pull_request` run matches no policy, because its ref is not a branch, so `move-to-review` keeps the private key.
+
 The caller runs `merge-back` in a job gated on `release-created`. The App needs the repository permission Contents, write. Where a ruleset protects the target branch, the App is a bypass actor of it. A conflict fails the job, and the merge is then done by hand.
 
 ```yaml
