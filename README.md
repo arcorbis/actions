@@ -12,12 +12,14 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `merge-back` | Merges the released branch back into the development branch and pushes it with the App token. |
 | `add-to-project` | Adds the issue of the event to an organization project, with a GitHub App token. A project's built-in auto-add serves one repository only. |
 | `closing-issues` | Fails a pull request into the default branch when its body does not name every issue closed by the pull requests merged into its head branch. |
-| `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. |
+| `move-to-review` | Sets to In review each open issue that the body of a pull request closes, on any base branch, with a GitHub App token. Its milestone and epic move to In progress when they have not started, if they live in the repository of the issue. |
 | `delete-merged-branch` | Deletes the head branch of a merged pull request, unless a kept branch, a release branch or an open pull request needs it. |
 | `scan-for-secrets` | Runs gitleaks over the checked-out history. |
 | `semgrep` | Runs `semgrep ci` over the checked-out repository, or `semgrep scan` with public rules when it has no token. |
 | `terraform-plan` | Installs Terraform, authenticates to Google through workload identity federation, passes Secret Manager secrets to Terraform as environment variables, and plans one root with a summary and a fingerprint. The native plan output is printed in a collapsed group of the job log. |
 | `terraform-apply` | Runs the steps of `terraform-plan`, then applies the plan when its fingerprint is the fingerprint of the reviewed plan. The native plan and apply outputs are printed in collapsed groups of the job log. Tokens and checks stay in the calling workflow. |
+| `detect-changes` | First job of a master flow: gives the mode of the run and the units that the change concerns. |
+| `job-results` | Last job of a master flow: fails when a required job did not succeed, or when any job failed or was cancelled. |
 
 ## How the actions fit together
 
@@ -41,7 +43,7 @@ flowchart LR
   end
 
   addToProject --> board[("Organization project")]
-  moveToReview -- "Status In review" --> board
+  moveToReview -- "Status In review,<br/>parents In progress" --> board
   release --> app[("GitHub App token")]
   mergeRelease --> app
   mergeBack --> app
@@ -78,6 +80,15 @@ Callers with checks that start in a separate workflow set `required-checks` to a
 A named-check merge submits the checked head SHA to GitHub. GitHub applies the branch rules to the merge App. The App must have Contents write and be subject to the rules that the caller expects GitHub to enforce, including the required checks. GitHub may refuse the merge if another review is required or the rules require a merge queue.
 
 `release` exports `released-components`, a JSON object keyed by Release Please component path. Each value contains `tag_name` and `sha` for the release. The root path is `.`. An empty object means that Release Please created no releases in that run. `release-created`, `tag-name` and `pull-request-number` remain available.
+
+The actions that take `client-id` and `private-key` accept two ways to sign in as the GitHub App:
+
+| Way | The caller gives | The App needs |
+|---|---|---|
+| Private key | `client-id` and `private-key` | nothing more |
+| Workload federation | `client-id` only, and `id-token: write` in the permissions of the job | to be private to the organization, with one federation policy for the calling workflow file, its branch and its events |
+
+A policy matches the workflow that started the run, never this repository. A `pull_request` run matches no policy, because its ref is not a branch, so `move-to-review` keeps the private key.
 
 The caller runs `merge-back` in a job gated on `release-created`. The App needs the repository permission Contents, write. Where a ruleset protects the target branch, the App is a bypass actor of it. A conflict fails the job, and the merge is then done by hand.
 
@@ -208,3 +219,44 @@ jobs:
 ```
 
 The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.
+
+`detect-changes` and `job-results` are the first and the last job of a master flow: one workflow for the pull requests, the pushes and the manual runs of a repository. `.github/units.json` lists the units of the repository by kind. A unit has a `name`, and a `dir` or a list of `paths`; a path that ends with `/` covers a directory. Any other key is returned as it is.
+
+```json
+{ "terraform": [{ "name": "workplace", "dir": "workplace" }] }
+```
+
+A pull request is compared with its base and a push with its previous commit. A manual run, a new branch, or a change to the units file or to the calling workflow selects every unit. `changed` is `true` only when the files of the unit changed. The caller checks out with `fetch-depth: 0`.
+
+```yaml
+jobs:
+  detect:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.detect.outputs.mode }}
+      units: ${{ steps.detect.outputs.units }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        uses: arcorbis/actions/detect-changes@detect-changes-vX.Y.Z
+  terraform:
+    name: Check Terraform
+    needs: detect
+    if: fromJSON(needs.detect.outputs.units).terraform[0] != null
+    strategy:
+      matrix:
+        unit: ${{ fromJSON(needs.detect.outputs.units).terraform }}
+  result:
+    name: Result
+    if: always()
+    needs: [detect, terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: arcorbis/actions/job-results@job-results-vX.Y.Z
+        with:
+          needs: ${{ toJSON(needs) }}
+```
