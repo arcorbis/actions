@@ -5,8 +5,8 @@ inputs:
     description: Client id of a GitHub App with the organization permission Projects, read and write, and the repository permission Issues, read, installed on the repositories of the issues.
     required: true
   private-key:
-    description: Private key of the GitHub App.
-    required: true
+    description: Private key of the GitHub App. Empty uses workload federation, which needs id-token write in the job and a policy of the App for the calling workflow.
+    default: ""
   status-field:
     description: Name of the single-select field that holds the status.
     default: Status

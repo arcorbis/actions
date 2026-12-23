@@ -5,8 +5,8 @@ inputs:
     description: Release app client ID.
     required: true
   private-key:
-    description: Release app private key.
-    required: true
+    description: Private key of the GitHub App. Empty uses workload federation, which needs id-token write in the job and a policy of the App for the calling workflow.
+    default: ""
 runs:
   using: composite
   steps:
