@@ -69,6 +69,7 @@ flowchart LR
 | `<action>/<action>.js` | The script of an action that runs JavaScript, without a build step |
 | `.github/workflows/release.yml` | This repository's own release: `release`, `merge-release` and `merge-back` from the working tree |
 | `.github/workflows/ci.yml` | Checks of this repository |
+| `docs/master-flow.md` | What the CI of a repository looks like |
 | `docs/workflow.md` | Overrides of the shared workflow |
 
 With the default `required-checks: '[]'`, `merge-release` starts watching once the first check appears and uses the release App's existing administrator merge.
@@ -220,7 +221,7 @@ jobs:
 
 The release actions are plain JavaScript that Node runs as is: `merge-release/merge-release.js`, `release/release.js`, `closing-issues/closing-issues.js`, `move-to-review/move-to-review.js` and `delete-merged-branch/delete-merged-branch.js`. There is no build step.
 
-`detect-changes` and `job-results` are the first and the last job of a master flow: one workflow for the pull requests, the pushes and the manual runs of a repository. `.github/units.json` lists the units of the repository by kind. A unit has a `name`, and a `dir` or a list of `paths`; a path that ends with `/` covers a directory. Any other key is returned as it is.
+`detect-changes` and `job-results` are the first and the last job of a master flow: one workflow for the pull requests, the pushes and the manual runs of a repository. [`docs/master-flow.md`](docs/master-flow.md) says what such a workflow looks like. `.github/units.json` lists the units of the repository by kind. A unit has a `name`, and a `dir` or a list of `paths`; a path that ends with `/` covers a directory. Any other key is returned as it is.
 
 ```json
 { "terraform": [{ "name": "workplace", "dir": "workplace" }] }
