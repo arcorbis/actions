@@ -8,7 +8,7 @@
 - `develop` and `main` accept pull requests only. A pull request merges when `ci` is green and the owner approved it. A ruleset rejects a commit whose message is not a Conventional Commit: the squash merge takes the subject of the single commit, or the pull request title when there are several, and the title follows the same form. `develop` merges into `main` by a merge commit, never squashed; release-please reads each commit and releases from `main`.
 - Only collaborators open pull requests and issues. Fork pull-request workflows need approval.
 - A release tag, `v*` or `*-v*`, is never moved or deleted.
-- Every test is tried by mutation: break the code, see it fail.
+- No test files: this repository holds configuration as code. A script is tried by hand, and the trial stays outside the repository.
 
 ## Prose
 
