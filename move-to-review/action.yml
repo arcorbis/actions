@@ -1,5 +1,5 @@
 name: Move the closing issues to review
-description: Sets to In review, in every organization project that holds it, each open issue that the body of the pull request of the event closes.
+description: Sets to In review, in every organization project that holds it, each open issue that the body of the pull request of the event closes, and to In progress each parent of it that has not started and lives in the repository of a closing issue.
 inputs:
   client-id:
     description: Client id of a GitHub App with the organization permission Projects, read and write, and the repository permission Issues, read, installed on the repositories of the issues.
@@ -13,6 +13,9 @@ inputs:
   status-option:
     description: Name of the option that the issue moves to.
     default: In review
+  parent-status-option:
+    description: Name of the option that a parent, a milestone or an epic, moves to from Backlog, Todo or no status.
+    default: In progress
 runs:
   using: composite
   steps:
@@ -41,6 +44,7 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         STATUS_FIELD: ${{ inputs.status-field }}
         STATUS_OPTION: ${{ inputs.status-option }}
+        PARENT_STATUS_OPTION: ${{ inputs.parent-status-option }}
       with:
         github-token: ${{ steps.token.outputs.token }}
         script: await require(process.env.ACTION_PATH + '/move-to-review.js').run({ github, context, core })
