@@ -1,0 +1,18 @@
+name: Job results
+description: Fails when a required job did not succeed, or when any job failed or was cancelled. A skipped job passes.
+inputs:
+  needs:
+    description: The needs context of the calling job, as JSON.
+    required: true
+  required:
+    description: Identifiers of the jobs that must succeed, one per line. A skipped one fails.
+    default: detect
+runs:
+  using: composite
+  steps:
+    - name: Sum up the jobs
+      shell: bash
+      env:
+        NEEDS: ${{ inputs.needs }}
+        REQUIRED: ${{ inputs.required }}
+      run: node "$GITHUB_ACTION_PATH/job-results.js"
