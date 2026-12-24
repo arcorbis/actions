@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 jobs:
-  gitleaks:
+  secrets:
     name: Scan for secrets
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -19,8 +19,8 @@ jobs:
           persist-credentials: false
       - name: Run Gitleaks
         uses: ./public-gitleaks
-  semgrep:
-    name: semgrep/ci
+  vulnerabilities:
+    name: Scan for vulnerabilities
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
