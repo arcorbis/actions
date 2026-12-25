@@ -84,7 +84,7 @@ concurrency:
 
 ## Nightly comparison
 
-`infrastructure.yml` of `arcorbis/system-tests` compares the reality with the code of each infrastructure repository, each night on the PC, and changes nothing. A setting changed by hand shows the next morning, and so does a merge that nobody applied.
+`nightly.yml` of `arcorbis/system-tests` assembles the blocks of the night. One of them per repository compares the reality with the code, on the PC, and changes nothing. A setting changed by hand shows the next morning, and so does a merge that nobody applied.
 
 - The job of a repository is in its own `.github/workflows/compare.yml`, whose only trigger is `workflow_call`. It plans, then fails when the plan has changes.
 - `repository_dispatch` needs an App that writes the code of the repository, and `workflow_dispatch` one that manages its runs. A call needs neither, and gives one run with every result.
