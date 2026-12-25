@@ -1,0 +1,32 @@
+name: Nightly issue
+description: Opens one issue when a nightly run fails, adds to it while it fails, and closes it when the run passes.
+inputs:
+  result:
+    description: Result of the run, such as needs.result.result. Anything but success is a failure.
+    required: true
+  title:
+    description: Title of the issue. An open issue with this title is the one of the run.
+    default: The nightly run fails
+  body:
+    description: What a failure means, written in a new issue before the link to the run.
+    default: The nightly run failed. Read the job that failed.
+  assignee:
+    description: Account that receives the issue.
+    default: timothee-auffret
+  token:
+    description: Token with the repository permission Issues, write.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Update the issue
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        RESULT: ${{ inputs.result }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
+        ASSIGNEE: ${{ inputs.assignee }}
+        RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: bash "$GITHUB_ACTION_PATH/nightly-issue.sh"

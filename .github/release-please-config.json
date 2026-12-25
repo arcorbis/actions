@@ -59,6 +59,10 @@
     "job-results": {
       "component": "job-results",
       "initial-version": "1.0.0"
+    },
+    "nightly-issue": {
+      "component": "nightly-issue",
+      "initial-version": "1.0.0"
     }
   }
 }
