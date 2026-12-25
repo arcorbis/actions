@@ -1,13 +1,12 @@
 # Master flow
 
-What the CI of a repository of the organization looks like: one workflow, `.github/workflows/ci.yml`, for the pull requests, the pushes, the manual runs and, in a repository that deploys, a nightly run. It detects what changed, checks it, deploys it when the repository deploys, and sums up the run.
+What the CI of a repository of the organization looks like: one workflow, `.github/workflows/ci.yml`, for the pull requests, the pushes and the manual runs. It detects what changed, checks it, deploys it when the repository deploys, and sums up the run.
 
 ```mermaid
 flowchart LR
   pr(["Pull request"]) --> detect
   push(["Push to main"]) --> detect
   manual(["Manual run"]) --> detect
-  night(["Each night"]) --> detect
   detect["Detect changes"] -- "units" --> check["Check …"]
   detect --> scan["Scan for secrets<br/>Scan for vulnerabilities"]
   check -- "pull request" --> plan["Plan …"]
@@ -20,7 +19,7 @@ flowchart LR
   classDef sharedNode fill:#ECE8FD,stroke:#4B2BD6,color:#14233D
   classDef eventNode fill:#F8EDD3,stroke:#B98A3C,color:#14233D
   class detect,check,scan,plan,deploy,result sharedNode
-  class pr,push,manual,night eventNode
+  class pr,push,manual eventNode
 ```
 
 ## Jobs
@@ -83,29 +82,16 @@ concurrency:
 - A trust condition that accepts the first attempt only refuses a re-run. A new manual run replaces it.
 - A change outside the repository, such as an output of another state, changes no file here. The manual run applies it.
 
-## Nightly run
+## Nightly comparison
 
-A repository that deploys runs its flow each night, compares the reality with the code and changes nothing. A setting changed by hand shows the next morning, and so does a merge that nobody applied.
+`infrastructure.yml` of `arcorbis/system-tests` compares the reality with the code of each infrastructure repository, each night on the PC, and changes nothing. A setting changed by hand shows the next morning, and so does a merge that nobody applied.
 
-- `on: schedule` in `ci.yml`: the pools accept this file only. Each repository has its own minute, so that the runs share the runners.
-- The deployment job plans. Its step that applies never runs on a schedule. A next step fails when the plan has changes.
-- The scans do not run at night.
-- A last job, after `Result`, gives its result to `nightly-issue`:
-
-```yaml
-  nightly:
-    name: Report the nightly run
-    if: always() && github.event_name == 'schedule'
-    needs: result
-    runs-on: [self-hosted, Linux, xsmall]
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      - uses: arcorbis/actions/nightly-issue@nightly-issue-vX.Y.Z
-        with:
-          result: ${{ needs.result.result }}
-```
+- The job of a repository is in its own `.github/workflows/compare.yml`, whose only trigger is `workflow_call`. It plans, then fails when the plan has changes.
+- `repository_dispatch` needs an App that writes the code of the repository, and `workflow_dispatch` one that manages its runs. A call needs neither, and gives one run with every result.
+- A called workflow gets the token and the variables of its caller. `$/.github/actions/source` copies the code of the repository, and `arcorbis-repos` sets the variables on `system-tests`.
+- The credential trusts `job_workflow_ref`, the file `compare.yml` on `main`, and reads only when the service allows it.
+- The repository is `callable` in `arcorbis-repos`: the private repositories of the organization may call its workflows.
+- `nightly-issue` opens one issue in `system-tests`, and closes it once a night passes.
 
 ## What stays apart
 
@@ -114,6 +100,7 @@ A repository that deploys runs its flow each night, compares the reality with th
 | Release | it follows the release pull request, and its federation policies name its file |
 | `move-to-review`, `closing-issues` | they react to an edit of the description, and would replace the result of the checks |
 | `add-to-project` | it reacts to issues |
+| `compare` | `system-tests` calls it, and its credentials trust its file |
 | A scheduled job, such as a renewal or a daily scan | it has its own trigger and credentials |
 
 ## New repository
