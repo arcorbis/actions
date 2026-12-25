@@ -82,6 +82,17 @@ concurrency:
 - A trust condition that accepts the first attempt only refuses a re-run. A new manual run replaces it.
 - A change outside the repository, such as an output of another state, changes no file here. The manual run applies it.
 
+## Nightly comparison
+
+`nightly.yml` of `arcorbis/system-tests` assembles the blocks of the night. One of them per repository compares the reality with the code, on the PC, and changes nothing. A setting changed by hand shows the next morning, and so does a merge that nobody applied.
+
+- The job of a repository is in its own `.github/workflows/compare.yml`, whose only trigger is `workflow_call`. It plans, then fails when the plan has changes.
+- `repository_dispatch` needs an App that writes the code of the repository, and `workflow_dispatch` one that manages its runs. A call needs neither, and gives one run with every result.
+- A called workflow gets the token and the variables of its caller. `$/.github/actions/source` copies the code of the repository, and `arcorbis-repos` sets the variables on `system-tests`.
+- The credential trusts `job_workflow_ref`, the file `compare.yml` on `main`, and reads only when the service allows it.
+- The repository is `callable` in `arcorbis-repos`: the private repositories of the organization may call its workflows.
+- `nightly-issue` opens one issue in `system-tests`, and closes it once a night passes.
+
 ## What stays apart
 
 | Workflow | Reason |
@@ -89,6 +100,7 @@ concurrency:
 | Release | it follows the release pull request, and its federation policies name its file |
 | `move-to-review`, `closing-issues` | they react to an edit of the description, and would replace the result of the checks |
 | `add-to-project` | it reacts to issues |
+| `compare` | `system-tests` calls it, and its credentials trust its file |
 | A scheduled job, such as a renewal or a daily scan | it has its own trigger and credentials |
 
 ## New repository
