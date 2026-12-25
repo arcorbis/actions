@@ -1,12 +1,13 @@
 # Master flow
 
-What the CI of a repository of the organization looks like: one workflow, `.github/workflows/ci.yml`, for the pull requests, the pushes and the manual runs. It detects what changed, checks it, deploys it when the repository deploys, and sums up the run.
+What the CI of a repository of the organization looks like: one workflow, `.github/workflows/ci.yml`, for the pull requests, the pushes, the manual runs and, in a repository that deploys, a nightly run. It detects what changed, checks it, deploys it when the repository deploys, and sums up the run.
 
 ```mermaid
 flowchart LR
   pr(["Pull request"]) --> detect
   push(["Push to main"]) --> detect
   manual(["Manual run"]) --> detect
+  night(["Each night"]) --> detect
   detect["Detect changes"] -- "units" --> check["Check …"]
   detect --> scan["Scan for secrets<br/>Scan for vulnerabilities"]
   check -- "pull request" --> plan["Plan …"]
@@ -19,7 +20,7 @@ flowchart LR
   classDef sharedNode fill:#ECE8FD,stroke:#4B2BD6,color:#14233D
   classDef eventNode fill:#F8EDD3,stroke:#B98A3C,color:#14233D
   class detect,check,scan,plan,deploy,result sharedNode
-  class pr,push,manual eventNode
+  class pr,push,manual,night eventNode
 ```
 
 ## Jobs
@@ -81,6 +82,30 @@ concurrency:
 - The manual run plans, and applies only with `apply`.
 - A trust condition that accepts the first attempt only refuses a re-run. A new manual run replaces it.
 - A change outside the repository, such as an output of another state, changes no file here. The manual run applies it.
+
+## Nightly run
+
+A repository that deploys runs its flow each night, compares the reality with the code and changes nothing. A setting changed by hand shows the next morning, and so does a merge that nobody applied.
+
+- `on: schedule` in `ci.yml`: the pools accept this file only. Each repository has its own minute, so that the runs share the runners.
+- The deployment job plans. Its step that applies never runs on a schedule. A next step fails when the plan has changes.
+- The scans do not run at night.
+- A last job, after `Result`, gives its result to `nightly-issue`:
+
+```yaml
+  nightly:
+    name: Report the nightly run
+    if: always() && github.event_name == 'schedule'
+    needs: result
+    runs-on: [self-hosted, Linux, xsmall]
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: arcorbis/actions/nightly-issue@nightly-issue-vX.Y.Z
+        with:
+          result: ${{ needs.result.result }}
+```
 
 ## What stays apart
 

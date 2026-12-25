@@ -20,6 +20,7 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `terraform-apply` | Runs the steps of `terraform-plan`, then applies the plan when its fingerprint is the fingerprint of the reviewed plan. The native plan and apply outputs are printed in collapsed groups of the job log. Tokens and checks stay in the calling workflow. |
 | `detect-changes` | First job of a master flow: gives the mode of the run and the units that the change concerns. |
 | `job-results` | Last job of a master flow: fails when a required job did not succeed, or when any job failed or was cancelled. |
+| `nightly-issue` | After a nightly run: opens one issue when it fails, adds to it while it fails, and closes it when it passes. |
 
 ## How the actions fit together
 
