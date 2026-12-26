@@ -22,6 +22,8 @@ Each action is a Release Please package of its own. Its tag is `<action>-vX.Y.Z`
 | `job-results` | Last job of a master flow: fails when a required job did not succeed, or when any job failed or was cancelled. |
 | `nightly-issue` | After a nightly run: opens one issue when it fails, adds to it while it fails, and closes it when it passes. |
 
+[`board/`](board/README.md) is not an action. It is a Cloudflare Worker that does the work of `add-to-project` and `move-to-review` from the webhook of the GitHub App.
+
 ## How the actions fit together
 
 ```mermaid
