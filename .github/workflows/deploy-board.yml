@@ -39,6 +39,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
           # renovate: datasource=npm depName=wrangler
-          WRANGLER_VERSION: 4.176.2
+          WRANGLER_VERSION: 4.177.0
         # The address of the Worker stays out of the public log.
         run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy 2>&1 | sed -E 's/[A-Za-z0-9.-]+\.workers\.dev/[address]/g'
