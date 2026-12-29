@@ -43,15 +43,13 @@ A new repository is one line in `src/table.mjs` and one repository in the instal
 
 ## Secrets of the Worker
 
-The owner sets them once. A deployment keeps them. They are in no file, no state and no CI secret. The commands run in this directory.
+The owner writes them once in the Cloudflare dashboard, from any device: the Worker `project-board`, Settings, Variables and Secrets, type Secret. A deployment keeps them. They are in no file of this repository, no state and no CI secret.
 
-```sh
-npx wrangler@4.176.2 secret put APP_CLIENT_ID
-npx wrangler@4.176.2 secret put WEBHOOK_SECRET
-openssl pkcs8 -topk8 -nocrypt -in <downloaded key>.pem | npx wrangler@4.176.2 secret put APP_PRIVATE_KEY
-```
-
-GitHub gives a PKCS#1 key. WebCrypto reads PKCS#8 only, hence `openssl`.
+| Secret | Content |
+|---|---|
+| `APP_CLIENT_ID` | The client ID of the App |
+| `WEBHOOK_SECRET` | A random value, the same as in the webhook of the App |
+| `APP_PRIVATE_KEY` | The whole text of the key file, as GitHub gives it |
 
 ## Deployment
 
@@ -70,7 +68,7 @@ Workers Scripts: Edit covers every Worker of the account.
 
 ## Versions
 
-- Renovate updates `WRANGLER_VERSION` through the `# renovate:` comment, and the actions of the workflow. The version in the commands of this file follows by hand.
+- Renovate updates `WRANGLER_VERSION` through the `# renovate:` comment, and the actions of the workflow.
 - `compatibility_date` in `wrangler.jsonc` changes by hand.
 - The Worker has no dependency.
 
