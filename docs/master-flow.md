@@ -98,8 +98,7 @@ concurrency:
 | Workflow | Reason |
 |---|---|
 | Release | it follows the release pull request, and its federation policies name its file |
-| `move-to-review`, `closing-issues` | they react to an edit of the description, and would replace the result of the checks |
-| `add-to-project` | it reacts to issues |
+| `closing-issues` | it reacts to an edit of the description, and would replace the result of the checks |
 | `compare` | `system-tests` calls it, and its credentials trust its file |
 | A scheduled job, such as a renewal or a daily scan | it has its own trigger and credentials |
 

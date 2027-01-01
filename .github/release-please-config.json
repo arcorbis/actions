@@ -3,9 +3,6 @@
   "release-type": "simple",
   "bootstrap-sha": "55fe4384a4230b7c61bb61e2e7c6fde6cb1bba1c",
   "packages": {
-    "add-to-project": {
-      "component": "add-to-project"
-    },
     "closing-issues": {
       "component": "closing-issues"
     },
@@ -21,9 +18,6 @@
     },
     "merge-release": {
       "component": "merge-release"
-    },
-    "move-to-review": {
-      "component": "move-to-review"
     },
     "release": {
       "component": "release"
